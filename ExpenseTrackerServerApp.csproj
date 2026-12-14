@@ -14,12 +14,12 @@
     <EmbeddedResource Include="Resources/Fonts/*.ttf" LogicalName="ExpenseTracker.%(Filename).ttf" />
     <None Update="Resources/Fonts/*-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="wwwroot/expense-logo.png" LogicalName="ExpenseTracker.Wallet.png" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

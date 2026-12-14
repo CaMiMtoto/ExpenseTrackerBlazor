@@ -1,11 +1,9 @@
-@page "/expenses/new"
-@page "/expenses/{Id:int}/edit"
+
 @page "/transactions/new"
 @page "/transactions/{Id:int}/edit"
 @rendermode InteractiveServer
 
 @inherits TrackerPage
-
 
 @inject IConfiguration Config
 @inject TransactionService TransactionService
@@ -15,116 +13,144 @@
 
 <PageTitle>@(Id.HasValue ? "Edit transaction" : "New transaction")</PageTitle>
 
-<a href="/transactions">Transactions</a> / Form<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h1 class="mb-0">@(Id.HasValue ? "Edit transaction" : "New transaction")</h1></header><Notice Error="@Error"/>
+<a href="/transactions">Transactions</a> / Form
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h1
+        class="mb-0">@(Id.HasValue ? "Edit transaction" : "New transaction")</h1></header>
+<Notice Error="@Error"/>
 
-@if (!Can(Access.Transactions)) { <p>Transaction management permission required.</p> }
-else if (Model is null)
+@if (!Can(Access.Transactions))
 {
-    @if (Busy) { <p>Loading…</p> }
+    <p>Transaction management permission required.</p>
+}
+else if (_model is null)
+{
+    @if (Busy)
+    {
+        <p>Loading…</p>
+    }
 }
 else
 {
-    <section class="panel editor"><EditForm @key="Model" Model="Model" OnValidSubmit="HandleValidSubmit" FormName="expenseForm">
-        <DataAnnotationsValidator />
-        <ValidationSummary class="text-danger mb-3" />
+    <section class="panel editor">
+        <EditForm @key="_model" Model="_model" OnValidSubmit="HandleValidSubmit" FormName="expenseForm">
+            <DataAnnotationsValidator/>
+            <ValidationSummary class="text-danger mb-3"/>
 
-        <div class="row g-3">
-            <div class="col-md-3">
-                <label for="Kind" class="form-label">Type</label>
-                <InputSelect id="Kind" class="form-select" @bind-Value="Model.Kind" disabled="@(Model.Status is not (TransactionStatus.Draft or TransactionStatus.Recorded))">
-                    <option value="Expense">Expense</option>
-                    <option value="Income">Income</option>
-                </InputSelect>
-            </div>
-            <div class="col-md-5">
-                <label for="Title" class="form-label">Title</label><InputText id="Title" class="form-control" @bind-Value="Model.Title" />
-                <ValidationMessage For="() => Model.Title" class="text-danger" />
-            </div>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label for="Kind" class="form-label">Type</label>
+                    <InputSelect id="Kind" class="form-select" @bind-Value="_model.Kind"
+                                 disabled="@(_model.Status is not (TransactionStatus.Draft or TransactionStatus.Recorded))">
+                        <option value="Expense">Expense</option>
+                        <option value="Income">Income</option>
+                    </InputSelect>
+                </div>
+                <div class="col-md-5">
+                    <label for="Title" class="form-label">Title</label>
+                    <InputText id="Title" class="form-control" @bind-Value="_model.Title"/>
+                    <ValidationMessage For="() => _model.Title" class="text-danger"/>
+                </div>
 
-            <div class="col-md-4">
-                <label for="Amount" class="form-label">Amount @Money.Symbol</label><InputNumber id="Amount" class="form-control" @bind-Value="Model.Amount" />
-                <ValidationMessage For="() => Model.Amount" class="text-danger" />
-            </div>
+                <div class="col-md-4">
+                    <label for="Amount" class="form-label">Amount @Money.Symbol</label>
+                    <InputNumber id="Amount" class="form-control" @bind-Value="_model.Amount"/>
+                    <ValidationMessage For="() => _model.Amount" class="text-danger"/>
+                </div>
 
-            <div class="col-md-4">
-                <label for="Date" class="form-label">Date</label><InputDate id="Date" class="form-control" @bind-Value="Model.Date" />
-            </div>
+                <div class="col-md-4">
+                    <label for="Date" class="form-label">Date</label>
+                    <InputDate id="Date" class="form-control" @bind-Value="_model.Date"/>
+                </div>
 
-            <div class="col-md-4">
-                <label for="CategoryId" class="form-label">Category</label><InputSelect id="CategoryId" class="form-select" @bind-Value="Model.CategoryId">
-                    <option value="0">-- Select Category --</option>
-                    @foreach (var cat in Categories)
+                <div class="col-md-4">
+                    <label for="CategoryId" class="form-label">Category</label>
+                    <InputSelect id="CategoryId" class="form-select" @bind-Value="_model.CategoryId">
+                        <option value="0">-- Select Category --</option>
+                        @foreach (var cat in _categories)
+                        {
+                            <option value="@cat.Id">@cat.Name</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="() => _model.CategoryId" class="text-danger"/>
+                </div>
+
+                <div class="col-md-4">
+                    <label for="PaymentMethod" class="form-label">Payment method</label>
+                    <InputSelect id="PaymentMethod" class="form-select" @bind-Value="_model.PaymentMethod">
+                        <option value="">-- Optional --</option>
+                        @foreach (var method in PaymentMethods)
+                        {
+                            <option value="@method">@method</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="col-12">
+                    <label for="Notes" class="form-label">Notes</label>
+                    <InputTextArea id="Notes" rows="3" class="form-control" @bind-Value="_model.Notes"/>
+                </div>
+
+                <div class="col-12">
+                    <label for="receipt" class="form-label">Receipt or invoice · PDF, PNG or JPEG · @LimitMb MB
+                        max</label>
+                    <InputFile @key="_fileKey" id="receipt" class="form-control" OnChange="ReadFile"
+                               accept=".pdf,.png,.jpg,.jpeg" disabled="@(Busy || _reading)"/>
+                    @if (_model.Attachment != null && _upload == null)
                     {
-                        <option value="@cat.Id">@cat.Name</option>
+                        <a href="/receipts/@_model.Id" data-enhance-nav="false">@_model.Attachment.FileName</a>
+                        <label class="ms-3"><input class="form-check-input" type="checkbox" @bind="_remove"/> Remove
+                            attachment</label>
                     }
-                </InputSelect>
-                <ValidationMessage For="() => Model.CategoryId" class="text-danger" />
-            </div>
-
-            <div class="col-md-4">
-                <label for="PaymentMethod" class="form-label">Payment method</label><InputSelect id="PaymentMethod" class="form-select" @bind-Value="Model.PaymentMethod">
-                    <option value="">-- Optional --</option>
-                    @foreach (var method in PaymentMethods)
+                    @if (_reading)
                     {
-                        <option value="@method">@method</option>
+                        <p role="status">Reading attachment…</p>
                     }
-                </InputSelect>
+                    @if (_fileError != null)
+                    {
+                        <p role="alert" class="text-danger">@_fileError</p>
+                    }
+                    @if (_upload != null || _fileError != null)
+                    {
+                        <button class="btn btn-neutral mt-2" type="button" @onclick="ClearFile">Clear selection</button>
+                    }
+                </div>
+                <div class="col-12 mt-4">
+                    <button type="submit" class="btn btn-primary me-2"
+                            disabled="@(Busy || _reading || _fileError != null)">
+                        @(Busy ? "Saving..." : "Save transaction")
+                    </button>
+                    <a href="/transactions" class="btn btn-outline-secondary">Cancel</a>
+                </div>
             </div>
-
-            <div class="col-12">
-                <label for="Notes" class="form-label">Notes</label><InputTextArea id="Notes" rows="3" class="form-control" @bind-Value="Model.Notes" />
-            </div>
-
-            <div class="col-12">
-                <label for="receipt" class="form-label">Receipt or invoice · PDF, PNG or JPEG · @LimitMb MB max</label>
-                <InputFile @key="fileKey" id="receipt" class="form-control" OnChange="ReadFile" accept=".pdf,.png,.jpg,.jpeg" disabled="@(Busy || reading)"/>
-                @if (Model.Attachment != null && upload == null)
-                {
-                    <a href="/receipts/@Model.Id" data-enhance-nav="false">@Model.Attachment.FileName</a>
-                    <label class="ms-3"><input class="form-check-input" type="checkbox" @bind="remove"/> Remove attachment</label>
-                }
-                @if (reading) { <p role="status">Reading attachment…</p> }
-                @if (fileError != null) { <p role="alert" class="text-danger">@fileError</p> }
-                @if (upload != null || fileError != null)
-                {
-                    <button class="btn btn-neutral mt-2" type="button" @onclick="ClearFile">Clear selection</button>
-                }
-            </div>
-            <div class="col-12 mt-4">
-                <button type="submit" class="btn btn-primary me-2" disabled="@(Busy || reading || fileError != null)">
-                    @(Busy ? "Saving..." : "Save transaction")
-                </button>
-                <a href="/transactions" class="btn btn-outline-secondary">Cancel</a>
-            </div>
-        </div>
-    </EditForm></section>
+        </EditForm>
+    </section>
 }
 
 @code {
     [Parameter] public int? Id { get; set; }
 
-    private Transaction? Model;
-    private Receipt? upload;
-    private bool remove, reading;
-    private int fileKey;
-    private string? fileError;
-    int LimitMb => Math.Clamp(Config.GetValue("Attachments:ReceiptLimitMB",5),1,20);
+    private Transaction? _model;
+    private Receipt? _upload;
+    private bool _remove, _reading;
+    private int _fileKey;
+    private string? _fileError;
+    int LimitMb => Math.Clamp(Config.GetValue("Attachments:ReceiptLimitMB", 5), 1, 20);
 
     void ClearFile()
     {
-        fileKey++;
-        upload = null;
-        fileError = null;
-        remove = false;
+        _fileKey++;
+        _upload = null;
+        _fileError = null;
+        _remove = false;
     }
 
     async Task ReadFile(InputFileChangeEventArgs args)
     {
-        reading = true;
-        fileError = null;
-        upload = null;
-        remove = false;
-        var key = fileKey;
+        _reading = true;
+        _fileError = null;
+        _upload = null;
+        _remove = false;
+        var key = _fileKey;
         try
         {
             var file = args.File;
@@ -138,39 +164,56 @@ else
             var mime = Path.GetExtension(file.Name).ToLowerInvariant() switch
             {
                 ".pdf" when data.AsSpan().StartsWith("%PDF-"u8) => "application/pdf",
-                ".png" when data.AsSpan().StartsWith(new byte[] {137,80,78,71,13,10,26,10}) => "image/png",
-                ".jpg" or ".jpeg" when data.AsSpan().StartsWith(new byte[] {255,216,255}) => "image/jpeg",
+                ".png" when data.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) => "image/png",
+                ".jpg" or ".jpeg" when data.AsSpan().StartsWith(new byte[] { 255, 216, 255 }) => "image/jpeg",
                 _ => throw new ArgumentException("Select a PDF, PNG or JPEG file.")
             };
-            if (key == fileKey) upload = new Receipt { FileName = Path.GetFileName(file.Name), Content = data, ContentType = mime };
+            if (key == _fileKey) _upload = new Receipt { FileName = Path.GetFileName(file.Name), Content = data, ContentType = mime };
         }
-        catch (ArgumentException ex) { fileError = ex.Message; }
-        catch (Exception) { fileError = "Attachment could not be read. Select it again."; }
-        finally { reading = false; }
+        catch (ArgumentException ex)
+        {
+            _fileError = ex.Message;
+        }
+        catch (Exception)
+        {
+            _fileError = "Attachment could not be read. Select it again.";
+        }
+        finally
+        {
+            _reading = false;
+        }
     }
+
     private IEnumerable<string> PaymentMethods =>
         (Config.GetSection("Transactions:PaymentMethods").Get<string[]>() ?? [])
-        .Append(Model?.PaymentMethod).OfType<string>().Where(m => !string.IsNullOrWhiteSpace(m)).Distinct();
-    private List<Category> Categories = [];
+        .Append(_model?.PaymentMethod).OfType<string>().Where(m => !string.IsNullOrWhiteSpace(m)).Distinct();
 
-    protected override Task OnParametersSetAsync() => Run(async () => {
+    private List<Category> _categories = [];
+
+    protected override Task OnParametersSetAsync() => Run(async () =>
+    {
         ClearFile();
-        Model = null;
-        Categories = await TransactionService.GetCategoriesAsync();
-        Model = Id.HasValue ? await TransactionService.GetByIdAsync(Id.Value)
-            ?? throw new ArgumentException("Transaction not found.") : new Transaction();
-        if (Model.Category is { IsActive: false } previous)
-            Categories.Add(previous);
+        _model = null;
+        _categories = await TransactionService.GetCategoriesAsync();
+        _model = Id.HasValue
+            ? await TransactionService.GetByIdAsync(Id.Value)
+              ?? throw new ArgumentException("Transaction not found.")
+            : new Transaction();
+        if (_model.Category is { IsActive: false } previous)
+            _categories.Add(previous);
     });
 
-    private Task HandleValidSubmit() => Run(async () => {
-        if (reading || fileError != null) return;
-        await TransactionService.SaveAsync(Model!,upload,remove);
-        var saved = Model!;
+    private Task HandleValidSubmit() => Run(async () =>
+    {
+        if (_reading || _fileError != null) return;
+        await TransactionService.SaveAsync(_model!, _upload, _remove);
+        var saved = _model!;
         var budget = saved.Kind == TransactionKind.Expense && saved.Status != TransactionStatus.Rejected
-            ? $"&month={saved.Date:yyyy-MM-dd}&savedCategory={saved.CategoryId}" : "";
+            ? $"&month={saved.Date:yyyy-MM-dd}&savedCategory={saved.CategoryId}"
+            : "";
         Nav.NavigateTo("/transactions?saved=true" + budget);
     });
+
 }
 
 
