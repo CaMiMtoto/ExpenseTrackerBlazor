@@ -1,0 +1,74 @@
+:root { --field: #{$bright}; --signal: #{$primary}; --rule: #{$ink}; }
+[data-bs-theme="dark"] {
+  --field: #1b1c1a;
+  --signal: #ffb4a8;
+  --rule: #e3e2df;
+  .text-danger { color: #ffb4ab !important; }
+}
+h1:focus { outline: none; }
+:focus-visible:not(h1), .btn:focus-visible, .form-check-input:focus-visible {
+  outline: 2px solid var(--signal); outline-offset: 3px;
+}
+.form-control:focus, .form-select:focus { outline: 1px solid var(--rule); outline-offset: 0; }
+.btn-light, .btn-outline-secondary, .btn-neutral {
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: var(--bs-border-color);
+  --bs-btn-hover-color: var(--bs-body-bg);
+  --bs-btn-hover-bg: var(--bs-body-color);
+  --bs-btn-hover-border-color: var(--bs-body-color);
+}
+.btn-sm:not(.btn-primary):hover { background: var(--bs-secondary-bg); }
+.badge { color: var(--bs-body-color); background: var(--bs-secondary-bg); }
+.state::before { content: ""; display: inline-block; width: 6px; height: 6px; background: currentColor; margin-right: 8px; vertical-align: 1px; }
+.table {
+  thead { border-block: 1px solid var(--rule); }
+  th { color: var(--bs-secondary-color); }
+  tr > :first-child { padding-left: 0; }
+  tr > :last-child { padding-right: 0; }
+  td:first-child { white-space: normal; min-width: 140px; max-width: 360px; }
+  a { text-underline-offset: 4px; }
+}
+.filters {
+  > label, > input, > select { flex: 1 1 144px; min-width: 0; }
+  label > :is(.form-control, .form-select) { margin-top: 8px; }
+}
+.validation-message, .validation-errors { color: var(--signal); }
+.validation-summary-valid { display: none; }
+.alert-success { --bs-alert-bg: var(--bs-secondary-bg); --bs-alert-color: var(--bs-body-color); --bs-alert-border-color: var(--bs-border-color); }
+dialog { background: var(--field); color: var(--bs-body-color); max-width: min(420px,94vw); border: 1px solid var(--rule); }
+dialog::backdrop { background: rgba(black,.4); }
+.avatar { width: 48px; height: 48px; font: 24px $headings-font-family; }
+.code { letter-spacing: .32em; }
+.theme-switch { width: 40px; height: 40px; padding: 0; }
+.theme-switch svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+
+// Keep the amount alongside its entry when table columns no longer fit.
+@include media-breakpoint-down(lg) {
+  .ledger {
+    display: block;
+    border-top: 1px solid var(--rule);
+    thead { @include visually-hidden(); }
+    tbody { display: block; }
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) minmax(0,auto);
+      gap: 8px;
+      padding-block: 16px;
+      border-bottom: 1px solid var(--bs-border-color);
+    }
+    td, td:first-child {
+      min-width: 0;
+      max-width: none;
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .amount { grid-area: 1 / 2; }
+    .status { grid-area: 2 / 2; text-align: right; }
+    .actions { grid-column: 1 / -1; }
+    .actions .btn { padding-block: 8px; }
+  }
+}

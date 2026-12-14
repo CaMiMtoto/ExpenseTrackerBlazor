@@ -1,0 +1,68 @@
+@page "/users"
+@attribute [Authorize(Roles=SystemRoles.Admin)]
+@using ExpenseTrackerServerApp.Data
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Db
+@inject Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Identity.DataProtectionTokenProviderOptions> Tokens
+@inject Microsoft.AspNetCore.Identity.UserManager<Member> Manager
+<PageTitle>Users · Expense Tracker</PageTitle>
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h1 class="mb-0">Users</h1><a href="/roles">Roles &amp; permissions →</a></header>
+<Notice Error="@ErrorText" Message="@(Saved ? "User access saved." : null)"/>
+<section class="panel">
+<h2>Invite a teammate</h2>
+<p>They’ll receive an email link to set their password within @Tokens.Value.TokenLifespan.TotalMinutes minutes.</p>
+<form action="/manage" method="post" class="filters d-flex flex-wrap align-items-end gap-3 mb-4">
+    <AntiforgeryToken/>
+    <input type="hidden" name="action" value="invite"/>
+    <label>Email address<input type="email" name="email" class="form-control" maxlength="256" required/></label>
+    <label>Role<select name="role" class="form-select">
+        @foreach (var name in names) { <option selected="@(name == SystemRoles.Viewer)">@name</option> }
+    </select></label>
+    <button class="btn btn-primary">Send invitation</button>
+</form>
+</section>
+<section class="panel">
+<h2>Team members</h2>
+<p>Changing a member’s role or access requires them to sign in again.</p>
+@foreach (var row in members)
+{
+    <form class="filters d-flex flex-wrap align-items-end gap-3 mb-4 border-top pt-3" action="/manage" method="post">
+        <AntiforgeryToken/>
+        <input type="hidden" name="action" value="update"/>
+        <input type="hidden" name="id" value="@row.User.Id"/>
+        <div class="flex-grow-1"><b>@row.User.Email</b>
+        @if (row.User.Id == self) { <span class="badge">You</span> }
+        </div>
+        @if (row.User.Id == self) { <span>@row.Role</span> }
+        else
+        {
+            <select name="role" class="form-select" aria-label="Role for @row.User.Email">
+                @foreach (var name in names) { <option selected="@(name == row.Role)">@name</option> }
+            </select>
+            <label><input class="form-check-input" type="checkbox" name="disabled" value="true" checked="@row.User.Disabled"/> Disabled</label>
+            <button class="btn btn-neutral">Save</button>
+        }
+    </form>
+}
+</section>
+@code {
+    [SupplyParameterFromQuery(Name="error")] public string? ErrorText { get; set; }
+    [SupplyParameterFromQuery] public bool Saved { get; set; }
+    [CascadingParameter] Task<AuthenticationState> State { get; set; } = default!;
+    string? self;
+    List<string?> names = [];
+    List<(Member User,string Role)> members = [];
+    protected override async Task OnInitializedAsync()
+    {
+        self = Manager.GetUserId((await State).User);
+        names = await Db.Roles.OrderBy(r => r.Name).Select(r => r.Name).ToListAsync();
+        var rows = await (from u in Db.Users join ur in Db.UserRoles on u.Id equals ur.UserId
+            join r in Db.Roles on ur.RoleId equals r.Id orderby u.Email select new { User=u, Role=r.Name }).ToListAsync();
+        members = rows.Select(x => (x.User,x.Role)).ToList();
+    }
+}
+
+
+
+
+

@@ -1,0 +1,156 @@
+@page "/expenses"
+@page "/transactions"
+@rendermode InteractiveServer
+@inherits TrackerPage
+@inject ExpenseService Service
+@inject CategoryService Categories
+@inject PlanningService Plans
+@inject LedgerFormat Money
+
+<PageTitle>Transactions</PageTitle>
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2">
+    <h1 class="mb-0">
+        Transactions
+    </h1>
+    @if (Can(Access.Expenses))
+    {
+        <a class="btn btn-primary" href="/transactions/new">+ Log transaction</a>
+    }
+</header>
+<Notice Error="@Error" Message="@(Message ?? (Saved ? "Transaction saved." : null))"/>
+@foreach (var alert in _alerts)
+{
+    <div class="alert alert-warning">
+        @alert.Name · @alert.State · @Money.Amount(alert.Spent) of @Money.Amount(alert.Plan.Limit)
+        <a href="/budgets">View budgets →</a>
+    </div>
+}
+<section class="panel">
+    <form class="filters d-flex flex-wrap align-items-end gap-3 mb-4" @onsubmit="Apply" @onsubmit:preventDefault>
+        <label>Search<input class="form-control" placeholder="Title, notes or method" @bind="_search"/></label>
+        <label>Type<select class="form-select" @bind="_kind">
+                <option value="">All types</option>
+                <option>Expense</option>
+                <option>Income</option>
+            </select></label>
+        <label>Category<select class="form-select" @bind="_category">
+                <option value="">All categories</option>
+                @foreach (var r in _categories)
+                {
+                    <option value="@r.Category.Id">@r.Category.Name</option>
+                }
+            </select></label>
+        <label>Status<select class="form-select" @bind="_status">
+                <option value="">All statuses</option>
+                @foreach (var s in Enum.GetValues<ExpenseStatus>())
+                {
+                    <option>@s</option>
+                }
+            </select></label>
+        <label>From<input class="form-control" type="date" @bind="_from"/></label>
+        <label>To<input class="form-control" type="date" @bind="_to"/></label>
+        <button class="btn btn-primary" disabled="@Busy">Apply</button>
+        <button class="btn btn-neutral" type="button" disabled="@Busy" @onclick="Reset">Reset</button>
+    </form>
+    @if (Busy)
+    {
+        <p>Loading…</p>
+    }
+    else if (_items.Count == 0)
+    {
+        <p>No transactions found. Reset the filters to see all entries.</p>
+    }
+    else
+    {
+        <ExpenseTable Items="_items.Take(10)">
+            <Actions Context="e">
+                @if (Can(Access.Expenses))
+                {
+                    <a href="/transactions/@e.Id/edit">Edit</a>
+                }
+                @if (Can(Access.Expenses) && e.Status == ExpenseStatus.Draft)
+                {
+                    <button class="btn btn-sm text-body" @onclick="() => Change(e.Id,ExpenseStatus.Submitted)">Submit
+                    </button>
+                }
+                @if (Can(Access.Review) && e.Status == ExpenseStatus.Submitted)
+                {
+                    <a class="btn btn-sm text-body" href="/transactions/@e.Id">Review</a>
+                }
+                @if (Can(Access.Expenses))
+                {
+                    <ConfirmDelete Name="@e.Title" Confirmed="() => Change(e.Id,null)"/>
+                }
+            </Actions>
+        </ExpenseTable>
+        <Pager Page="_page" More="@(_items.Count > 10)" Changed="Go"/>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery] public string? Month { get; set; }
+    [SupplyParameterFromQuery] public int? SavedCategory { get; set; }
+    [SupplyParameterFromQuery] public bool Saved { get; set; }
+    List<BudgetLine> _alerts = [];
+    List<CategoryRow> _categories = [];
+    List<ExpenseItem> _items = [];
+    int _page;
+    int? _category;
+    string? _search;
+    DateOnly? _from, _to;
+    ExpenseStatus? _status;
+    TransactionKind? _kind;
+
+    record Filter(ExpenseStatus? Status, int? Category, string? Search, DateOnly? From, DateOnly? To, TransactionKind? Kind);
+
+    Filter _filter = new(null, null, null, null, null, null);
+
+    protected override Task OnInitializedAsync() => Run(async () =>
+    {
+        _categories = await Categories.ListAsync();
+        if (Saved && DateOnly.TryParseExact(Month, "yyyy-MM-dd", out var month) && month.Year < 9999)
+            _alerts = (await Plans.BudgetsAsync(month)).Where(b => b.Alert && (b.Plan.CategoryId == null || b.Plan.CategoryId == SavedCategory)).ToList();
+        await Load(0);
+    });
+
+    async Task Load(int index)
+    {
+        _items = await Service.GetExpensesAsync(_filter.Status, _filter.Category, _filter.Search, _filter.From, _filter.To, index, kind: _filter.Kind);
+        _page = index;
+        if (_items.Count == 0 && index > 0) await Load(index - 1);
+    }
+
+    Task Go(int index) => Run(() => Load(index));
+
+    Task Apply() => Run(async () =>
+    {
+        if (_from > _to) throw new ArgumentException("Start date must precede or equal end date.");
+        _filter = new Filter(_status, _category, _search, _from, _to, _kind);
+        await Load(0);
+    });
+
+    Task Reset()
+    {
+        _kind = null;
+        _status = null;
+        _category = null;
+        _search = null;
+        _from = _to = null;
+        return Apply();
+    }
+
+    Task Change(int id, ExpenseStatus? next) => Run(async () =>
+    {
+        _alerts.Clear();
+        if (next.HasValue) await Service.UpdateStatusAsync(id, next.Value);
+        else await Service.DeleteAsync(id);
+        await Load(_page);
+    }, next.HasValue ? "Expense submitted." : "Transaction deleted.");
+
+}
+
+
+
+
+
+

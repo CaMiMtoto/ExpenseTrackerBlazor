@@ -1,0 +1,11 @@
+<div class="d-flex justify-content-end align-items-center gap-3">
+<button class="btn btn-neutral" disabled="@(Page == 0)" @onclick="() => Changed.InvokeAsync(Page-1)">Previous</button>
+Page @(Page+1)
+<button class="btn btn-neutral" disabled="@(!More)" @onclick="() => Changed.InvokeAsync(Page+1)">Next</button>
+</div>
+@code {
+    [Parameter] public int Page { get; set; }
+    [Parameter] public bool More { get; set; }
+    [Parameter] public EventCallback<int> Changed { get; set; }
+}
+

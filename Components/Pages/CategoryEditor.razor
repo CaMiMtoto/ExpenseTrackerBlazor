@@ -1,0 +1,56 @@
+@page "/categories/new"
+@page "/categories/{Id:int}"
+@page "/categories/{Id:int}/edit"
+@rendermode InteractiveServer
+@inherits TrackerPage
+@inject CategoryService Service
+@inject LedgerFormat Money
+@inject NavigationManager Nav
+
+<a href="/categories">Categories</a> / @Heading
+
+
+<PageTitle>@Heading</PageTitle>
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h1 class="mb-0">@Heading</h1></header>
+<Notice Error="@Error"/>
+@if (!Details && !Can(Access.Categories)) { <p>Category management permission required.</p> }
+else if (model != null)
+{
+<section class="panel editor">
+@if (Details && row != null)
+{
+    <h2>@model.Name</h2>
+    <p>@(model.IsActive ? "Active" : "Inactive") · @row.Count expenses · @Money.Amount(row.Total) total</p>
+    @if (Can(Access.Categories)) { <a class="btn btn-primary" href="/categories/@Id/edit">Edit category</a> }
+}
+else
+{
+    <EditForm Model="model" OnValidSubmit="Save" @key="model">
+        <DataAnnotationsValidator/><ValidationSummary/>
+        <label for="name">Category name</label>
+        <InputText id="name" class="form-control my-2" @bind-Value="model.Name"/>
+        <label class="my-3"><InputCheckbox class="form-check-input" @bind-Value="model.IsActive"/> Active</label>
+        <div><button disabled="@Busy" class="btn btn-primary">Save category</button>
+        <a class="btn btn-neutral" href="/categories">Cancel</a></div>
+    </EditForm>
+}
+</section>
+}
+else if (Busy) { <p>Loading…</p> }
+@code {
+    [Parameter] public int? Id { get; set; }
+    ExpenseCategory? model;
+    CategoryRow? row;
+    bool Details => Id.HasValue && !new Uri(Nav.Uri).AbsolutePath.TrimEnd('/').EndsWith("/edit",StringComparison.OrdinalIgnoreCase);
+    string Heading => Details ? "Category details" : Id.HasValue ? "Edit category" : "New category";
+    protected override Task OnParametersSetAsync() => Run(async () => {
+        model = null;
+        row = Id.HasValue ? (await Service.ListAsync(Id)).SingleOrDefault() : null;
+        model = !Id.HasValue ? new() : row?.Category ?? throw new ArgumentException("Category not found.");
+    });
+    Task Save() => Run(async () => {
+        await Service.SaveAsync(model!);
+        Nav.NavigateTo("/categories?saved=true");
+    });
+}
+

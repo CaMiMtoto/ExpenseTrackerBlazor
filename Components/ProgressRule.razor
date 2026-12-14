@@ -1,0 +1,16 @@
+@using System.Globalization
+<div class="d-flex gap-3 justify-content-between mb-2">
+    <span>@Caption</span>
+    <span>@Percent.ToString("0.#")%</span>
+</div>
+<div class="progress mb-3" role="progressbar" aria-label="@Caption" aria-valuenow="@Width" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-bar @Tone" style="width:@Width%"></div>
+</div>
+@code {
+    [Parameter] public string Caption { get; set; } = "";
+    [Parameter] public decimal Current { get; set; }
+    [Parameter] public decimal Target { get; set; }
+    [Parameter] public string Tone { get; set; } = "bg-body-emphasis";
+    decimal Percent => Target > 0 ? Current * 100 / Target : 0;
+    string Width => Math.Min(100,Percent).ToString("0.##",CultureInfo.InvariantCulture);
+}

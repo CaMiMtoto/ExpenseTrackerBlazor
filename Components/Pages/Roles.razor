@@ -1,0 +1,48 @@
+@page "/roles"
+@attribute [Authorize(Roles=SystemRoles.Admin)]
+@using ExpenseTrackerServerApp.Data
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Db
+<PageTitle>Roles &amp; permissions</PageTitle>
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h1 class="mb-0">Roles &amp; permissions</h1><a href="/users">Manage users →</a></header>
+<Notice Error="@ErrorText" Message="@(Saved ? "Role saved." : null)"/>
+<section class="panel">
+<h2>Built-in roles</h2>
+<p>All members can view the dashboard, expenses and categories.</p>
+<b>@SystemRoles.Viewer</b> · Read only<br/>
+<b>@SystemRoles.Admin</b> · All permissions, including user and role administration
+</section>
+<section class="panel">
+<h2>Custom roles</h2>
+<p>Manage expenses covers transactions, attachments, budgets, savings and recurring schedules. Review expenses allows approval and rejection. Manage categories allows creation, editing, activation and deletion.</p>
+@foreach (var role in roles)
+{
+    <form action="/manage" method="post" class="filters d-flex flex-wrap align-items-end gap-3 mb-4 border-top pt-3">
+        <AntiforgeryToken/>
+        <input type="hidden" name="action" value="role"/>
+        <input type="hidden" name="id" value="@role.Id"/>
+        <label>Role name<input class="form-control" name="name" required maxlength="60" value="@role.Name" placeholder="e.g. Reviewer"/></label>
+        @foreach (var permission in Access.Permissions)
+        {
+            <label><input class="form-check-input" type="checkbox" name="permissions" value="@permission" checked="@role.Grants.Contains(permission)"/> @permission</label>
+        }
+        <button class="btn btn-primary">@(role.Id == null ? "Create role" : "Save role")</button>
+    </form>
+}
+</section>
+@code {
+    [SupplyParameterFromQuery(Name="error")] public string? ErrorText { get; set; }
+    [SupplyParameterFromQuery] public bool Saved { get; set; }
+    List<(string? Id,string? Name,string?[] Grants)> roles = [(null,null,[])];
+    protected override async Task OnInitializedAsync()
+    {
+        var claims = await Db.RoleClaims.Where(c => c.ClaimType == "permission").ToListAsync();
+        foreach (var role in await Db.Roles.OrderBy(r => r.Name).ToListAsync())
+            if (role.Name is not (SystemRoles.Admin or SystemRoles.Viewer))
+                roles.Add((role.Id,role.Name,claims.Where(c => c.RoleId == role.Id).Select(c => c.ClaimValue).ToArray()));
+    }
+}
+
+
+
+

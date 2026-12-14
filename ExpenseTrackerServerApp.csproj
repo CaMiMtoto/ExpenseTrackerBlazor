@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <UserSecretsId>ExpenseTrackerServerApp-Identity</UserSecretsId>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="wwwroot/expense-logo.png" LogicalName="ExpenseTracker.Wallet.png" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ThemeSources Include="Styles/**/*.scss" />
+  </ItemGroup>
+  <Target Name="CompileBootstrapTheme" BeforeTargets="PrepareForBuild"
+          Condition="Exists('node_modules/sass/sass.js') and '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(ThemeSources);package-lock.json;package.json" Outputs="wwwroot/app.css">
+    <Exec Command="npm run css" />
+  </Target>
+</Project>
+
+
+
+

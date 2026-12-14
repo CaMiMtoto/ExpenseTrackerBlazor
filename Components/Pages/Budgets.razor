@@ -1,0 +1,94 @@
+@page "/budgets"
+@rendermode InteractiveServer
+@inherits TrackerPage
+@inject PlanningService Plans
+@inject ExpenseService Transactions
+@inject LedgerFormat Money
+
+<PageTitle>Budgets · Expense Tracker</PageTitle>
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <h1 class="m-0">Monthly budgets</h1>
+    <div class="input-group w-auto">
+        <button class="btn btn-neutral" aria-label="Previous month" disabled="@Busy" @onclick="() => Move(-1)">←</button>
+        <input class="form-control" aria-label="Budget month" type="month" value="@month.ToString("yyyy-MM")" @onchange="PickMonth"/>
+        <button class="btn btn-neutral" aria-label="Next month" disabled="@Busy" @onclick="() => Move(1)">→</button>
+    </div>
+</header>
+<Notice Error="@Error" Message="@Message"/>
+<p>Draft, submitted and approved expenses count toward limits. Category limits are tracked separately from the overall budget.</p>
+@if (Can(Access.Expenses))
+{
+    <section class="panel">
+        <h2>@(edit.Id == 0 ? "Set a limit" : "Edit limit")</h2>
+        <EditForm Model="edit" @key="edit" OnValidSubmit="Save">
+            <DataAnnotationsValidator/><ValidationSummary/>
+            <div class="filters d-flex flex-wrap align-items-end gap-3">
+                <label>Category<InputSelect class="form-select" @bind-Value="edit.CategoryId">
+                    <option value="">All expenses</option>
+                    @if (edit.Category is { IsActive:false } previous) { <option value="@previous.Id">@previous.Name</option> }
+                    @foreach (var c in categories) { <option value="@c.Id">@c.Name</option> }
+                </InputSelect></label>
+                <label>Monthly limit @Money.Symbol<InputNumber class="form-control" @bind-Value="edit.Limit"/></label>
+                <label>Alert at (%)<InputNumber class="form-control" min="1" max="100" @bind-Value="edit.AlertPercent"/></label>
+                <button class="btn btn-primary" disabled="@Busy">Save budget</button>
+                @if (edit.Id != 0) { <button type="button" class="btn btn-neutral" @onclick="Reset">Cancel</button> }
+            </div>
+        </EditForm>
+    </section>
+}
+<section class="panel">
+    <small>@month.ToString("MMMM yyyy") / Spending limits</small>
+    @if (Busy) { <p>Loading…</p> }
+    else if (lines.Count == 0) { <p class="mt-3">No limits set for this month.</p> }
+    @foreach (var line in lines)
+    {
+        var b = line.Plan;
+        var remaining = b.Limit - line.Spent;
+        <div class="ledger-row row g-0 align-items-center gap-3">
+            <div class="col-lg-3">
+                <h3>@line.Name</h3>
+                <span class="badge @(line.Alert ? "text-danger" : "text-success-emphasis")">@line.State</span>
+            </div>
+            <div class="col-lg">
+                <ProgressRule Caption="@($"{Money.Amount(line.Spent)} of {Money.Amount(b.Limit)}")" Current="line.Spent" Target="b.Limit"
+                    Tone="@(remaining <= 0 ? "bg-primary" : line.Alert ? "bg-warning" : "bg-success")"/>
+                <span>@Money.Amount(Math.Abs(remaining)) @(remaining < 0 ? "over" : "remaining") · Alert at @b.AlertPercent%</span>
+            </div>
+            @if (Can(Access.Expenses))
+            {
+                <div class="col-lg-auto">
+                    <button class="btn btn-neutral" @onclick="() => Edit(b)">Edit</button>
+                    <ConfirmDelete Name="@line.Name" Confirmed="() => Delete(b.Id)"/>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    DateOnly month = new(DateTime.Today.Year, DateTime.Today.Month,1);
+    MonthlyBudget edit = new();
+    List<BudgetLine> lines = [];
+    List<ExpenseCategory> categories = [];
+    protected override Task OnInitializedAsync() => Run(async () => {
+        categories = await Transactions.GetCategoriesAsync();
+        await Load(month);
+    });
+    void Reset() => edit = new() { Month = month };
+    void Edit(MonthlyBudget b) => edit = new() { Id = b.Id, Limit = b.Limit, AlertPercent = b.AlertPercent,
+        CategoryId = b.CategoryId, Category = b.Category, Month = month };
+    async Task Load(DateOnly date)
+    {
+        lines = await Plans.BudgetsAsync(date);
+        month = date;
+        Reset();
+    }
+    Task Move(int direction) => Run(() => Load(month.AddMonths(direction)));
+    Task PickMonth(ChangeEventArgs args) => Run(async () => {
+        if (!DateOnly.TryParseExact($"{args.Value}-01","yyyy-MM-dd",out var selected) || selected.Year > 9998)
+            throw new ArgumentException("Choose a valid month.");
+        await Load(selected);
+    });
+    Task Save() => Run(async () => { await Plans.SaveBudgetAsync(edit); await Load(month); },"Budget saved.");
+    Task Delete(int id) => Run(async () => { await Plans.DeleteAsync<MonthlyBudget>(id); await Load(month); },"Budget deleted.");
+}

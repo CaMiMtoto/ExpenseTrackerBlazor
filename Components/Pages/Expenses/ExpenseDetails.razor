@@ -1,0 +1,65 @@
+@page "/expenses/{Id:int}"
+@page "/transactions/{Id:int}"
+@rendermode InteractiveServer
+@inherits TrackerPage
+@inject ExpenseService Service
+@inject LedgerFormat Money
+
+<PageTitle>Transaction details</PageTitle>
+<a href="/transactions">Transactions</a> / Details
+<Notice Error="@Error" Message="@Message"/>
+@if (Busy) { <p>Loading…</p> }
+else if (item is { } e)
+{
+    <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h1 class="mb-0">@e.Title</h1>@if (Can(Access.Expenses)) { <a class="btn btn-primary" href="/transactions/@Id/edit">Edit transaction</a> }</header>
+    <section class="panel editor">
+        <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h2 class="figure-value">@Money.Amount(e.Amount)</h2><StatusBadge Status="e.Status"/></header>
+        <dl>
+            <dt>Type</dt><dd>@e.Kind</dd>
+            <dt>Receipt or invoice</dt>
+            <dd>
+                @if (e.Attachment != null) { <a href="/receipts/@e.Id" data-enhance-nav="false" download>@e.Attachment.FileName ↓</a> }
+                else { <span>No file attached.</span> }
+            </dd>
+            <dt>Category</dt><dd>@e.Category?.Name</dd>
+            <dt>Date</dt><dd>@e.ExpenseDate.ToString("yyyy-MM-dd")</dd>
+            <dt>Payment method</dt><dd>@(e.PaymentMethod ?? "—")</dd>
+            <dt>Notes</dt><dd>@(e.Notes ?? "—")</dd>
+            <dt>Created (UTC)</dt><dd>@e.CreatedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+            @if (e.ReviewedAt != null)
+            {
+                <dt>Reviewed (UTC)</dt><dd>@e.ReviewedAt.Value.ToString("yyyy-MM-dd HH:mm")</dd>
+                <dt>Review note</dt><dd>@(e.ReviewNote ?? "—")</dd>
+            }
+        </dl>
+        @if (Can(Access.Review) && e.Status == ExpenseStatus.Submitted)
+        {
+            <label for="note">Review note (optional)</label>
+            <textarea id="note" class="form-control mb-3" @bind="note"></textarea>
+            <button class="btn btn-primary" @onclick="() => Change(ExpenseStatus.Approved)">Approve</button>
+            <button class="btn btn-neutral text-danger" @onclick="() => Change(ExpenseStatus.Rejected)">Reject</button>
+        }
+        else if (Can(Access.Expenses) && e.Status == ExpenseStatus.Draft)
+        {
+            <button class="btn btn-primary" @onclick="() => Change(ExpenseStatus.Submitted)">Submit</button>
+        }
+    </section>
+}
+@code {
+    [Parameter] public int Id { get; set; }
+    ExpenseItem? item;
+    string? note;
+    protected override Task OnParametersSetAsync() => Run(Load);
+    async Task Load()
+    {
+        item = null;
+        note = null;
+        item = await Service.GetByIdAsync(Id) ?? throw new ArgumentException("Transaction not found.");
+    }
+    Task Change(ExpenseStatus next) => Run(async () => {
+        await Service.UpdateStatusAsync(Id,next,note);
+        await Load();
+    }, "Status updated.");
+}
+
+

@@ -1,0 +1,6 @@
+@if (Error != null) { <div role="alert" class="alert alert-danger">@Error</div> }
+else if (Message != null) { <div role="status" class="alert alert-success">@Message</div> }
+@code {
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Message { get; set; }
+}

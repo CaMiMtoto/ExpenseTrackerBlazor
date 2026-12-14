@@ -1,0 +1,18 @@
+<button class="btn btn-sm text-danger" @onclick="Ask">Delete</button>
+<dialog class="p-4 text-wrap text-break" @ref="dialog">
+    <h2>Delete @Name?</h2>
+    <p>This action cannot be undone.</p>
+    <form method="dialog">
+        <button class="btn btn-neutral" autofocus>Cancel</button>
+        <button class="btn btn-danger" @onclick="Confirmed">Delete</button>
+    </form>
+</dialog>
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public EventCallback Confirmed { get; set; }
+    [Inject] IJSRuntime JS { get; set; } = default!;
+    ElementReference dialog;
+    async Task Ask() => await JS.InvokeVoidAsync("openDelete", dialog);
+}
+
+

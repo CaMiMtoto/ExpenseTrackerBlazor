@@ -1,0 +1,12 @@
+{
+  "name": "expense-tracker-styles",
+  "private": true,
+  "scripts": {
+    "css": "sass --load-path=node_modules --quiet-deps --silence-deprecation=import --style=compressed --no-source-map Styles/app.scss wwwroot/app.css",
+    "css:watch": "npm run css -- --watch"
+  },
+  "devDependencies": {
+    "bootstrap": "5.3.3",
+    "sass": "1.89.2"
+  }
+}

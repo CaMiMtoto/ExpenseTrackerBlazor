@@ -1,0 +1,124 @@
+@page "/login"
+@inject Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Identity.IdentityOptions> Policy
+@model ExpenseTrackerServerApp.Pages.AccountModel
+@{
+    var reset = Model.Mode == "/reset";
+    var forgot = Model.Mode == "/forgot";
+    var denied = Model.Mode == "/denied";
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta name="referrer" content="no-referrer"/>
+    <script src="~/theme.js" asp-append-version="true"></script>
+    <link rel="icon" href="~/expense-logo.png" asp-append-version="true"/>
+    <title>@Model.Title · Expense Tracker</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@@400&amp;family=Geist+Mono:wght@@400;500;600&amp;display=swap"/>
+    <link rel="stylesheet" href="~/app.css" asp-append-version="true"/>
+</head>
+<body>
+<header class="masthead">
+    <div class="sheet mx-auto py-3 d-flex align-items-center justify-content-between">
+        <a class="wordmark d-flex gap-2 align-items-center" href="/">
+            <img src="~/expense-logo.png" asp-append-version="true" width="32" height="32" alt=""/>Expense Tracker
+        </a>
+        <button type="button" class="btn btn-neutral theme-switch" data-theme-toggle aria-label="Toggle dark mode" title="Toggle dark mode">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 2a8 8 0 0 1 0 16Z" fill="currentColor"/></svg>
+        </button>
+    </div>
+</header>
+<main class="sheet mx-auto py-4 py-lg-5">
+<div class="account-sheet row g-0 border-top border-bottom">
+    <aside class="account-art col-lg-6 d-none d-lg-flex flex-column justify-content-between p-5">
+        <div>
+            <small>Expense Tracker / Team ledger</small>
+            <h2 class="figure-value mt-4">Every expense.<br/>One clear view.</h2>
+        </div>
+        <svg viewBox="0 0 420 228" class="my-5" aria-hidden="true">
+            <defs>
+                <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+                    <path d="M0 28V0H28" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+                </pattern>
+                <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse">
+                    <path d="M0 6L6 0" stroke="currentColor"/>
+                </pattern>
+            </defs>
+            <rect width="420" height="224" fill="url(#grid)"/>
+            <g fill="currentColor">
+                <path d="M28 224v-56h28v56zm56 0v-112h28v112zm56 0v-84h28v84zm56 0V84h28v140z"/>
+                <path d="M252 224V56h28v168zM308 224V112h28v112z" fill="url(#hatch)"/>
+                <path d="M364 224V28h28v196z" class="mark"/>
+            </g>
+            <path d="M0 224H420M0 0V224" stroke="currentColor" fill="none"/>
+        </svg>
+        <p class="mb-0 pt-3 border-top border-secondary">Log expenses, review submissions and track spending by category.</p>
+    </aside>
+    <article class="col-lg-6 d-flex align-items-center py-4 px-lg-5">
+    <div class="account-panel w-100 mx-auto">
+        <small>Account / @(reset || forgot ? "Recovery" : "Access")</small>
+        <h1 class="my-3">@Model.Title</h1>
+        <p>@(forgot ? "Enter your work email to request a password reset link." :
+            reset ? $"Use at least {Policy.Value.Password.RequiredLength} characters." :
+            denied ? "Ask your administrator for permission to open this page." : "Sign in to your team workspace.")</p>
+        @if (Model.Message is string notice) { <div class="alert alert-success" role="status">@notice</div> }
+        <div class="alert alert-danger" asp-validation-summary="All" role="alert"></div>
+        @if (!denied)
+        {
+            <form method="post" action="@Model.Mode" asp-antiforgery="true">
+                @if (reset)
+                {
+                    <input type="hidden" name="id" value="@(Model.FormOrQuery("id"))"/>
+                    <input type="hidden" name="code" value="@(Model.FormOrQuery("code"))"/>
+                }
+                else if (!forgot)
+                {
+                    <input type="hidden" name="returnUrl" value="@(Model.FormOrQuery("returnUrl"))"/>
+                }
+                @if (!reset)
+                {
+                    <label class="form-label mt-3" asp-for="Email">Email address</label>
+                    <input class="form-control form-control-lg" asp-for="Email" autocomplete="username" type="email" required placeholder="you@company.com" maxlength="256"/>
+                }
+                @if (!forgot)
+                {
+                    <label class="form-label mt-3" for="password">@(reset ? "New password" : "Password")</label>
+                    <div class="input-group input-group-lg">
+                        <input class="form-control" id="password" name="password" type="password" autocomplete="@(reset ? "new-password" : "current-password")" required placeholder="Enter your password"/>
+                        <button class="btn btn-neutral" type="button" id="show" aria-controls="password">Show</button>
+                    </div>
+                    @if (reset)
+                    {
+                        <label class="form-label mt-3" for="confirm">Confirm password</label>
+                        <input class="form-control form-control-lg" name="confirm" id="confirm" type="password" autocomplete="new-password" required/>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-wrap justify-content-between gap-2 mt-3 small"><label class="form-check"><input class="form-check-input" asp-for="Remember"/> Remember me</label><a href="/forgot">Forgot password?</a></div>
+                    }
+                }
+                <button class="btn btn-primary btn-lg w-100 my-4">@(reset ? "Save password" : forgot ? "Send reset link" : "Sign in") <span class="float-end">→</span></button>
+            </form>
+        }
+        @if (denied) { <a href="/">Back to dashboard</a> }
+        else if (forgot || reset) { <a href="/login">← Back to sign in</a> }
+        else { <footer class="text-center small text-body-secondary">Need access? Contact your administrator.</footer> }
+        @if (reset) { <p><a href="/forgot">Request another link</a></p> }
+    </div>
+    </article>
+</div>
+</main>
+<script>
+document.getElementById('show')?.addEventListener('click', function () {
+    const field = document.getElementById('password');
+    field.type = field.type === 'password' ? 'text' : 'password';
+    this.textContent = field.type === 'password' ? 'Show' : 'Hide';
+});
+</script>
+</body></html>
+
+
+
+
+

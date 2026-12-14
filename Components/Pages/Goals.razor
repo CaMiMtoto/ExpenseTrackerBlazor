@@ -1,0 +1,84 @@
+@page "/goals"
+@rendermode InteractiveServer
+@inherits TrackerPage
+@inject PlanningService Plans
+@inject LedgerFormat Money
+
+<PageTitle>Savings goals · Expense Tracker</PageTitle>
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <h1 class="m-0">Savings goals</h1>
+    <span class="meta">@goals.Count(g => g.Saved >= g.Target) of @goals.Count reached</span>
+</header>
+<Notice Error="@Error" Message="@Message"/>
+<p>Track money set aside for each goal. Contributions update progress without changing income or expenses.</p>
+@if (Can(Access.Expenses))
+{
+    <section class="panel">
+        <h2>@(edit.Id == 0 ? "New goal" : "Edit goal")</h2>
+        <EditForm Model="edit" @key="edit" OnValidSubmit="Save">
+            <DataAnnotationsValidator/><ValidationSummary/>
+            <div class="filters d-flex flex-wrap gap-3 align-items-end">
+                <label>Goal name<InputText class="form-control" list="ideas" placeholder="Emergency fund" @bind-Value="edit.Name"/></label>
+                <datalist id="ideas"><option value="Land"></option><option value="Car"></option><option value="Emergency fund"></option></datalist>
+                <label>Target @Money.Symbol<InputNumber class="form-control" @bind-Value="edit.Target"/></label>
+                <label>Already saved<InputNumber class="form-control" @bind-Value="edit.Saved"/></label>
+                <label>Target date (optional)<InputDate class="form-control" @bind-Value="edit.TargetDate"/></label>
+                <button class="btn btn-primary" disabled="@Busy">Save goal</button>
+                @if (edit.Id != 0) { <button type="button" class="btn btn-neutral" @onclick="Reset">Cancel</button> }
+            </div>
+        </EditForm>
+    </section>
+}
+<section class="panel">
+    <h2>Progress</h2>
+    @if (Busy) { <p>Loading…</p> }
+    else if (goals.Count == 0) { <p>No goals yet. Start with land, a car or an emergency fund.</p> }
+    @foreach (var goal in goals)
+    {
+        <div class="ledger-row row g-0 align-items-center gap-3" @key="goal.Id">
+            <div class="col-lg-3"><h3>@goal.Name</h3>
+                @if (goal.TargetDate is DateOnly date) { <small>Target / @date.ToString("yyyy-MM-dd")</small> }
+            </div>
+            <div class="col-lg">
+                <ProgressRule Current="goal.Saved" Target="goal.Target" Caption="@($"{Money.Amount(goal.Saved)} of {Money.Amount(goal.Target)}")"/>
+                @if (goal.Saved >= goal.Target) { <span class="badge">Goal reached</span> }
+                else { <span>@Money.Amount(goal.Target - goal.Saved) left to save</span> }
+            </div>
+            @if (Can(Access.Expenses))
+            {
+                <div class="col-lg-auto">
+                    <button class="btn btn-neutral" @onclick="() => Begin(goal.Id)">Add savings</button>
+                    <button class="btn btn-sm" @onclick="() => Edit(goal)">Edit</button>
+                    <ConfirmDelete Name="@goal.Name" Confirmed="() => Delete(goal.Id)"/>
+                </div>
+                @if (adding == goal.Id)
+                {
+                    <form class="d-flex flex-wrap align-items-end gap-2" @onsubmit="() => Add(goal.Id)" @onsubmit:preventDefault>
+                        <label>Contribution<input type="number" class="form-control" required min="0.01" step="0.01" @bind="amount"/></label>
+                        <button class="btn btn-primary" disabled="@Busy">Add contribution</button>
+                        <button class="btn btn-neutral" type="button" @onclick="Reset">Cancel</button>
+                    </form>
+                }
+            }
+        </div>
+    }
+</section>
+
+@code {
+    List<SavingsGoal> goals = [];
+    SavingsGoal edit = new();
+    int adding;
+    decimal amount;
+    protected override Task OnInitializedAsync() => Run(Load);
+    void Reset() { adding = 0; amount = 0; edit = new(); }
+    void Begin(int id) { Reset(); adding = id; }
+    void Edit(SavingsGoal g)
+    {
+        Reset();
+        edit = new() { Id=g.Id, Name=g.Name, Saved=g.Saved, Target=g.Target, TargetDate=g.TargetDate, Version=g.Version };
+    }
+    async Task Load() { goals = await Plans.GoalsAsync(); Reset(); }
+    Task Save() => Run(async () => { await Plans.SaveGoalAsync(edit); await Load(); },"Goal saved.");
+    Task Add(int id) => Run(async () => { await Plans.ContributeAsync(id,amount); await Load(); },"Contribution saved.");
+    Task Delete(int id) => Run(async () => { await Plans.DeleteAsync<SavingsGoal>(id); await Load(); },"Goal deleted.");
+}

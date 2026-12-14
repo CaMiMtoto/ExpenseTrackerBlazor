@@ -1,0 +1,43 @@
+<div class="masthead">
+    <nav class="navbar navbar-expand-xl sheet mx-auto py-3 py-xl-0" aria-label="Main">
+        <a class="wordmark d-flex align-items-center gap-2 me-lg-4" href="/">
+            <img src="@Assets["expense-logo.png"]" width="32" height="32" alt=""/>Expense Tracker
+        </a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+                aria-controls="menu" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="menu">
+            <div class="navbar-nav gap-xl-1 me-auto">
+                <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Dashboard</NavLink>
+                <NavLink class="nav-link" href="/transactions">Transactions</NavLink>
+                <NavLink class="nav-link" href="/budgets">Budgets</NavLink>
+                <NavLink class="nav-link" href="/goals">Savings</NavLink>
+                <NavLink class="nav-link" href="/recurring">Recurring</NavLink>
+                <NavLink class="nav-link" href="/categories">Categories</NavLink>
+                <AuthorizeView Roles="@SystemRoles.Admin">
+                    <div class="nav-item dropdown">
+                        <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Admin</button>
+                        <div class="dropdown-menu">
+                            <NavLink class="dropdown-item" href="/users">Users</NavLink>
+                            <NavLink class="dropdown-item" href="/roles">Roles &amp; permissions</NavLink>
+                        </div>
+                    </div>
+                </AuthorizeView>
+            </div>
+            <div class="navbar-nav align-items-xl-center gap-2">
+                <AuthorizeView>
+                    <NavLink class="nav-link" href="/profile">My profile</NavLink>
+                    <form method="post" action="/login?handler=Logout">
+                        <AntiforgeryToken/>
+                        <button class="btn btn-neutral">Sign out</button>
+                    </form>
+                </AuthorizeView>
+                <button type="button" class="btn btn-neutral theme-switch" data-theme-toggle aria-label="Toggle dark mode" title="Toggle dark mode">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 2a8 8 0 0 1 0 16Z" fill="currentColor"/></svg>
+                </button>
+            </div>
+        </div>
+    </nav>
+</div>
+

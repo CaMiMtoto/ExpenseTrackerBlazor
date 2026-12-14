@@ -1,0 +1,14 @@
+@page "/Error"
+@attribute [AllowAnonymous]
+@using System.Diagnostics
+
+<PageTitle>Request error · Expense Tracker</PageTitle>
+<small>Request error</small>
+<h1 class="mt-2">Unable to complete your request</h1>
+<p>Try again or share this reference with your administrator.</p>
+<p>Reference · @(Activity.Current?.Id ?? HttpContext?.TraceIdentifier)</p>
+<a class="btn btn-primary" href="/">Open dashboard</a>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+}

@@ -1,0 +1,116 @@
+@page "/recurring"
+@rendermode InteractiveServer
+@inherits TrackerPage
+@inject PlanningService Plans
+@inject ExpenseService Transactions
+@inject LedgerFormat Money
+@inject Access Permissions
+@inject IConfiguration Config
+
+<PageTitle>Recurring transactions · Expense Tracker</PageTitle>
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <h1 class="m-0">Recurring transactions</h1>
+    <small>@rows.Count(r => r.NeedsAttention(today)) reminders</small>
+</header>
+<Notice Error="@Error" Message="@Message"/>
+<p>Record each payment or deposit when confirmed. Recording uses the scheduled date. Skipping advances the schedule without adding a transaction.</p>
+@if (Can(Access.Expenses))
+{
+    <section class="panel">
+        <h2>@(edit.Id == 0 ? "New schedule" : "Edit schedule")</h2>
+        <EditForm Model="edit" @key="edit" OnValidSubmit="Save">
+            <DataAnnotationsValidator/><ValidationSummary/>
+            <div class="row g-3">
+                <label class="col-md-4">Title<InputText class="form-control" list="ideas" @bind-Value="edit.Title" placeholder="Monthly rent"/></label>
+                <datalist id="ideas"><option value="Monthly rent"></option><option value="School fees"></option><option value="Internet subscription"></option><option value="Monthly salary"></option></datalist>
+                <label class="col-md-2">Type<InputSelect class="form-select" @bind-Value="edit.Kind"><option>Expense</option><option>Income</option></InputSelect></label>
+                <label class="col-md-3">Amount @Money.Symbol<InputNumber class="form-control" @bind-Value="edit.Amount"/></label>
+                <label class="col-md-3">Category<InputSelect class="form-select" @bind-Value="edit.CategoryId">
+                    <option value="0">Select category</option>
+                    @foreach (var c in categories) { <option value="@c.Id">@c.Name</option> }
+                </InputSelect></label>
+                <label class="col-md-3">Payment method<InputSelect class="form-select" @bind-Value="edit.PaymentMethod">
+                    <option value="">Optional</option>
+                    @foreach (var method in methods) { <option>@method</option> }
+                </InputSelect></label>
+                <label class="col-md-3">Next due<InputDate class="form-control" @bind-Value="edit.NextDue"/></label>
+                <label class="col-md-3">Repeat every (months)<InputNumber min="1" max="12" class="form-control" @bind-Value="edit.IntervalMonths"/></label>
+                <label class="col-md-3">Remind days before<InputNumber min="0" max="31" class="form-control" @bind-Value="edit.ReminderDays"/></label>
+            </div>
+            <div class="d-flex flex-wrap gap-3 mt-3 align-items-center">
+                <label><InputCheckbox class="form-check-input" @bind-Value="edit.Active"/> Active</label>
+                @if (edit.NotifyUserId == null || edit.NotifyUserId == userId)
+                {
+                    <label><InputCheckbox class="form-check-input" @bind-Value="notify"/> Email me a reminder</label>
+                }
+                else { <small>Another member receives email reminders</small> }
+                <button class="btn btn-primary ms-lg-auto" disabled="@Busy">Save schedule</button>
+                @if (edit.Id != 0) { <button class="btn btn-neutral" type="button" @onclick="Reset">Cancel</button> }
+            </div>
+        </EditForm>
+    </section>
+}
+<section class="panel">
+    <h2>Upcoming entries</h2>
+    @if (Busy) { <p>Loading…</p> }
+    else if (rows.Count == 0) { <p>No recurring payments or deposits scheduled.</p> }
+    @foreach (var r in rows)
+    {
+        <div class="ledger-row row g-0 align-items-center gap-3" @key="r.Id">
+            <div class="col-lg-3">
+                <h3>@r.Title</h3>
+                <small>@r.Kind · @r.Category?.Name · @(r.PaymentMethod ?? "—")</small>
+            </div>
+            <div class="col-lg">
+                <span class="badge @(r.NeedsAttention(today) ? "text-danger" : "")">@DueLabel(r)</span>
+                <div class="mt-2">@(r.IntervalMonths == 1 ? "Monthly" : $"Every {r.IntervalMonths} months") · @r.NextDue.ToString("yyyy-MM-dd")</div>
+            </div>
+            <div class="col-lg-auto">@Money.Amount(r.Amount)</div>
+            @if (Can(Access.Expenses))
+            {
+                <div class="col-lg-auto">
+                    @if (r.Active)
+                    {
+                        <button class="btn btn-neutral" disabled="@Busy" @onclick="() => Advance(r,true)">Record</button>
+                        <button class="btn btn-sm" disabled="@Busy" @onclick="() => Advance(r,false)">Skip</button>
+                    }
+                    <button class="btn btn-sm" @onclick="() => Edit(r)">Edit</button>
+                    <ConfirmDelete Name="@r.Title" Confirmed="() => Delete(r.Id)"/>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    string? userId;
+    bool notify;
+    DateOnly today => DateOnly.FromDateTime(DateTime.Today);
+    List<RecurringEntry> rows = [];
+    List<ExpenseCategory> categories = [];
+    RecurringEntry edit = new();
+    IEnumerable<string> methods => (Config.GetSection("Expenses:PaymentMethods").Get<string[]>() ?? [])
+        .Append(edit.PaymentMethod).OfType<string>().Where(x => !string.IsNullOrWhiteSpace(x)).Distinct();
+    protected override Task OnInitializedAsync() => Run(async () => {
+        userId = await Permissions.RequireAsync();
+        categories = await Transactions.GetCategoriesAsync();
+        await Load();
+    });
+    string DueLabel(RecurringEntry r) => !r.Active ? "Paused" : r.NextDue < today ? "Overdue" :
+        r.NextDue == today ? "Due today" : r.NeedsAttention(today) ? "Due soon" : "Scheduled";
+    void Reset() { edit = new(); notify = false; }
+    async Task Load() { rows = await Plans.SchedulesAsync(); Reset(); }
+    void Edit(RecurringEntry r)
+    {
+        edit = new() { Id=r.Id, Title=r.Title, Kind=r.Kind, Amount=r.Amount, CategoryId=r.CategoryId,
+            PaymentMethod=r.PaymentMethod, Active=r.Active, NotifyUserId=r.NotifyUserId,
+            NextDue=r.NextDue, OriginalDue=r.NextDue, IntervalMonths=r.IntervalMonths, ReminderDays=r.ReminderDays };
+        notify = r.NotifyUserId == userId;
+    }
+    Task Save() => Run(async () => { await Plans.SaveScheduleAsync(edit,notify); await Load(); },"Schedule saved.");
+    Task Advance(RecurringEntry r,bool record) => Run(async () => {
+        await Plans.AdvanceAsync(r.Id,r.NextDue,record);
+        await Load();
+    },record ? "Transaction recorded. Schedule advanced." : "Occurrence skipped.");
+    Task Delete(int id) => Run(async () => { await Plans.DeleteAsync<RecurringEntry>(id); await Load(); },"Schedule deleted.");
+}

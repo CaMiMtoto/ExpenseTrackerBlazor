@@ -1,0 +1,58 @@
+@page "/categories"
+@rendermode InteractiveServer
+@inherits TrackerPage
+@inject CategoryService Service
+
+@inject LedgerFormat Money
+
+<PageTitle>Categories</PageTitle>
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h1 class="mb-0">Categories</h1>@if (Can(Access.Categories)) { <a class="btn btn-primary" href="/categories/new">+ New category</a> }</header>
+<Notice Error="@Error" Message="@(Message ?? (Saved ? "Category saved." : null))"/>
+<section class="panel">
+<p>Totals include non-rejected expenses only.</p>
+<div class="filters d-flex flex-wrap align-items-end gap-3 mb-4">
+    <input class="form-control" placeholder="Search categories" aria-label="Search categories" @bind="search" @bind:event="oninput"/>
+    <select class="form-select" aria-label="Activity" @bind="state">
+        <option value="">All categories</option><option>Active</option><option>Inactive</option>
+    </select>
+</div>
+@if (Busy) { <p>Loading…</p> }
+else if (!Rows.Any()) { <p>No matching categories. Clear the filters or add a category.</p> }
+else
+{
+<div class="table-responsive"><table class="ledger table table-hover align-middle text-nowrap">
+<thead><tr><th>Category</th><th>Status</th><th class="text-end">Expenses</th><th class="text-end">Spending</th><th>Actions</th></tr></thead>
+<tbody>
+@foreach (var r in Rows)
+{
+    var c = r.Category;
+    <tr @key="c.Id">
+        <td><a href="/categories/@c.Id">@c.Name</a></td>
+        <td class="status"><span class="badge state @(c.IsActive ? "" : "text-body-secondary")">@Label(c)</span></td>
+        <td class="text-lg-end">@r.Count<span class="d-lg-none"> expenses</span></td><td class="amount text-end">@Money.Amount(r.Total)</td>
+        <td class="actions">@if (Can(Access.Categories)) { <a href="/categories/@c.Id/edit">Edit</a> }
+            @if (Can(Access.Categories)) {
+            <button class="btn btn-sm text-body" @onclick="() => Change(c,false)">@(c.IsActive ? "Deactivate" : "Activate")</button>
+            <ConfirmDelete Name="@c.Name" Confirmed="() => Change(c,true)"/> }
+        </td>
+    </tr>
+}
+</tbody></table></div>
+}
+</section>
+@code {
+    [SupplyParameterFromQuery] public bool Saved { get; set; }
+    string search = "", state = "";
+    List<CategoryRow> rows = [];
+    static string Label(ExpenseCategory c) => c.IsActive ? "Active" : "Inactive";
+    IEnumerable<CategoryRow> Rows => rows.Where(r => r.Category.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)
+        && (state == "" || Label(r.Category) == state));
+    protected override Task OnInitializedAsync() => Run(Load);
+    async Task Load() => rows = await Service.ListAsync();
+    Task Change(ExpenseCategory c, bool delete) => Run(async () => {
+        if (delete) await Service.DeleteAsync(c.Id);
+        else await Service.SaveAsync(c,true);
+        await Load();
+    }, delete ? "Category deleted." : "Category updated.");
+}
+

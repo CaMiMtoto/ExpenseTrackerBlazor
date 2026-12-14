@@ -1,0 +1,18 @@
+@inject LedgerFormat Money
+<div class="table-responsive"><table class="ledger table table-hover align-middle text-nowrap">
+<thead><tr><th>Transaction</th><th>Category</th><th>Date</th><th>Status</th><th class="text-end">Amount</th>
+@if (Actions != null) { <th>Actions</th> }</tr></thead>
+<tbody>
+@foreach (var e in Items)
+{
+    <tr @key="e.Id"><td><a href="/transactions/@e.Id">@e.Title</a><small class="d-block mt-1">@e.Kind · @(e.PaymentMethod ?? "—")</small></td><td>@e.Category?.Name</td>
+    <td>@e.ExpenseDate.ToString("yyyy-MM-dd")</td><td class="status"><StatusBadge Status="e.Status"/></td>
+    <td class="amount text-end fw-medium">@(e.Kind == TransactionKind.Income ? "+" : "−")@Money.Amount(e.Amount)</td>
+    @if (Actions != null) { <td class="actions">@Actions(e)</td> }</tr>
+}
+</tbody></table></div>
+@code {
+    [Parameter] public IEnumerable<ExpenseItem> Items { get; set; } = [];
+    [Parameter] public RenderFragment<ExpenseItem>? Actions { get; set; }
+}
+

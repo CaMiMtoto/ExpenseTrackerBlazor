@@ -1,0 +1,150 @@
+@page "/"
+@inherits TrackerPage
+@inject ExpenseService Service
+@inject CategoryService Categories
+
+@inject LedgerFormat Money
+@inject PlanningService Plans
+
+<PageTitle>Dashboard · Expense Tracker</PageTitle>
+<header class="d-flex flex-wrap align-items-end justify-content-between gap-3">
+    <div>
+        <small>Financial overview / @_today.ToString("yyyy-MM")</small>
+        <h1 class="mt-2 mb-0">Dashboard</h1>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Can(Access.Categories)) { <a class="btn btn-neutral" href="/categories/new">New category</a> }
+        @if (Can(Access.Expenses)) { <a class="btn btn-primary" href="/transactions/new">+ Log transaction</a> }
+    </div>
+</header>
+<Notice Error="@Error"/>
+@if (Error == null && _months.Count == 6)
+{
+    var current = _months[^1];
+    var income = _all.Where(e => e.Kind == TransactionKind.Income && e.ExpenseDate.Month == _today.Month && e.ExpenseDate.Year == _today.Year).Sum(e => e.Amount);
+    var peak = _months.Max(m => m.Total);
+    @foreach (var alert in alerts)
+    {
+        <div class="ledger-row d-flex justify-content-between flex-wrap gap-2">
+            <span><span class="badge text-danger">@alert.State</span> @alert.Name · @Money.Amount(alert.Spent) of @Money.Amount(alert.Plan.Limit)</span>
+            <a href="/budgets">View budget →</a>
+        </div>
+    }
+    @foreach (var due in reminders)
+    {
+        <div class="ledger-row d-flex justify-content-between flex-wrap gap-2">
+            <span><span class="badge text-danger">@(due.NextDue < DateOnly.FromDateTime(_today) ? "Overdue" : "Due") @due.NextDue.ToString("yyyy-MM-dd")</span> @due.Title · @Money.Amount(due.Amount)</span>
+            <a href="/recurring">View schedule →</a>
+        </div>
+    }
+    <div class="register row g-0">
+        <section class="col-lg-6 d-flex flex-column justify-content-between">
+            <div>
+                <small>@current.Month.ToString("MMMM yyyy") / Excludes rejected</small>
+                <h2 class="mt-2">Net cash flow</h2>
+                <div class="figure-value my-4">@Money.Amount(income - current.Total)</div>
+            </div>
+            <div class="row g-0 pt-3 border-top">
+                <div class="col-6 pe-2"><small>Income</small><div class="mt-2 text-break">@Money.Amount(income)</div></div>
+                <div class="col-6 ps-3 border-start"><small>Spending</small><div class="mt-2 text-break">@Money.Amount(current.Total)</div></div>
+            </div>
+        </section>
+        <section class="col-lg-6">
+            <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2">
+                <h2>Spending trend</h2><small>Last six months</small>
+            </div>
+            <div class="d-flex mt-3">
+                @foreach (var month in _months)
+                {
+                    var height = peak == 0 ? 0 : (int)Math.Round(160 * month.Total / peak);
+                    var caption = $"{month.Month:MMM yyyy} · {Money.Amount(month.Total)}";
+                    <div class="col text-center">
+                        <div class="trend d-flex justify-content-center align-items-end border-end border-body">
+                            <svg class="bar" height="160" viewBox="0 0 40 160" preserveAspectRatio="none" role="img" aria-label="@caption">
+                                <title>@caption</title>
+                                <rect y="@(160-height)" width="40" height="@height"/>
+                            </svg>
+                        </div>
+                        <small class="d-block mt-2">@month.Month.ToString("MMM")</small>
+                    </div>
+                }
+            </div>
+            <details class="mt-3">
+                <summary>Monthly amounts</summary>
+                @foreach (var month in _months)
+                {
+                    <div class="d-flex justify-content-between py-2 border-bottom">
+                        <span>@month.Month.ToString("yyyy-MM")</span><span>@Money.Amount(month.Total)</span>
+                    </div>
+                }
+            </details>
+        </section>
+    </div>
+    <div class="register row g-0">
+        <section class="col-lg-4">
+            <small>01 / All time</small>
+            <h2 class="mt-2">Spending by category</h2>
+            @foreach (var row in _rows.Take(5))
+            {
+                <div class="ledger-row">
+                    <div class="d-flex gap-3 justify-content-between">
+                        <a class="text-break" href="/categories/@row.Category.Id">@row.Category.Name</a>
+                        <span>@Money.Amount(row.Total)</span>
+                    </div>
+                    <svg class="w-100 d-block mt-2 bg-body-secondary" height="4" viewBox="0 0 1000 4" preserveAspectRatio="none" aria-hidden="true">
+                        <rect width="@((int)(1000 * row.Total / _rows.Sum(r => r.Total)))" height="4" fill="currentColor"/>
+                    </svg>
+                </div>
+            }
+            @if (_rows.Count == 0) { <p class="mt-3">No spending recorded by category yet.</p> }
+            <div class="d-flex justify-content-between gap-2 mt-3 border-top pt-3"><small>All-time spending</small><span>@Money.Amount(_rows.Sum(row => row.Total))</span></div>
+            <a class="d-inline-block mt-3" href="/categories">All categories →</a>
+        </section>
+        <section class="col-lg-4">
+            <small>02 / All time</small>
+            <h2 class="mt-2">Transaction status</h2>
+            @foreach (var status in Enum.GetValues<ExpenseStatus>())
+            {
+                <div class="ledger-row d-flex justify-content-between align-items-center">
+                    <StatusBadge Status="status"/>
+                    <span>@_all.Count(e => e.Status == status).ToString("N0")</span>
+                </div>
+            }
+            <div class="pt-3 d-flex justify-content-between"><small>Total entries</small><span>@_all.Count.ToString("N0")</span></div>
+        </section>
+        <section class="col-lg-4">
+            <small>03 / Latest entries</small>
+            <h2 class="mt-2">Recent transactions</h2>
+            @foreach (var item in _recent)
+            {
+                <div class="ledger-row d-flex justify-content-between gap-3">
+                    <div><a href="/transactions/@item.Id">@item.Title</a><small class="d-block mt-1">@item.ExpenseDate.ToString("yyyy-MM-dd")</small></div>
+                    <span>@(item.Kind == TransactionKind.Income ? "+" : "−")@Money.Amount(item.Amount)</span>
+                </div>
+            }
+            @if (_recent.Count == 0) { <p class="mt-3">No entries yet. Open transactions to view the ledger.</p> }
+            <a class="d-inline-block mt-3" href="/transactions">All transactions →</a>
+        </section>
+    </div>
+}
+@code {
+    private readonly DateTime _today = DateTime.Today;
+    private List<ExpenseItem> _all = [], _recent = [];
+    private List<BudgetLine> alerts = [];
+    private List<RecurringEntry> reminders = [];
+    private List<CategoryRow> _rows = [];
+    private readonly List<(DateTime Month, decimal Total)> _months = [];
+
+    protected override Task OnInitializedAsync() => Run(async () => {
+        _all = await Service.DashboardAsync();
+        var today = DateOnly.FromDateTime(_today);
+        alerts = (await Plans.BudgetsAsync(today)).Where(b => b.Alert).ToList();
+        reminders = (await Plans.SchedulesAsync()).Where(r => r.NeedsAttention(today)).ToList();
+        _recent = (await Service.GetExpensesAsync(page: 0, size: 5)).Take(5).ToList();
+        _rows = (await Categories.ListAsync()).Where(r => r.Total > 0).OrderByDescending(r => r.Total).ToList();
+        foreach (var month in Enumerable.Range(-5, 6).Select(i => _today.AddMonths(i)))
+            _months.Add((month, _all.Where(e => e.Kind == TransactionKind.Expense && e.Status != ExpenseStatus.Rejected && e.ExpenseDate.Month == month.Month && e.ExpenseDate.Year == month.Year).Sum(e => e.Amount)));
+    });
+}
+
+

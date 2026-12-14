@@ -1,0 +1,98 @@
+@page "/profile"
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
+@inject UserManager<Member> Users
+@inject ITempDataDictionaryFactory Temp
+@inject Microsoft.Extensions.Options.IOptions<EmailChangeOptions> Settings
+
+<PageTitle>My profile · Expense Tracker</PageTitle>
+<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><div><small>Account settings</small><h1 class="mb-0">My profile</h1></div></header>
+<Notice Error="@error" Message="@message"/>
+@if (member is { } person)
+{
+    var label = person.DisplayName ?? person.Email ?? "Member";
+    <section class="d-flex align-items-center flex-wrap gap-3 bg-body-secondary p-4 mb-4 text-break">
+        <span class="avatar d-flex align-items-center justify-content-center border border-body">@label[..1].ToUpperInvariant()</span>
+        <div><h2>@label</h2><span>@person.Email</span></div>
+        <span class="badge ms-auto border border-secondary">@role</span>
+    </section>
+    <div class="row gx-4">
+        <div class="col-lg-6">
+            <section class="panel">
+                <h2>Personal details</h2>
+                <p>Update your name and contact number.</p>
+                <form method="post" action="/profile/actions">
+                    <AntiforgeryToken/>
+                    <input type="hidden" name="action" value="details"/>
+                    <label class="d-block mb-3">Display name<input class="form-control mt-2" name="name" autocomplete="name" maxlength="100" value="@person.DisplayName" required/></label>
+                    <label class="d-block mb-3">Phone number (optional)<input class="form-control mt-2" name="phone" type="tel" autocomplete="tel" maxlength="30" value="@person.PhoneNumber"/></label>
+                    <button class="btn btn-primary">Save details</button>
+                </form>
+            </section>
+            <section class="panel">
+                <h2>Sign-in email</h2>
+                @if (person.PendingEmail is string pending && person.EmailCodeSentAt?.AddMinutes(Settings.Value.LifetimeMinutes) > DateTimeOffset.UtcNow)
+                {
+                    <p>Enter the six-digit codes sent to each inbox. Both expire @person.EmailCodeSentAt.Value.UtcDateTime.ToString("HH:mm") UTC.</p>
+                    <form method="post" action="/profile/actions">
+                        <AntiforgeryToken/>
+                        <label class="d-block mb-3">Current · @person.Email<input class="form-control mt-2 code" name="oldCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required/></label>
+                        <label class="d-block mb-3">New · @pending<input class="form-control mt-2 code" name="newCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required/></label>
+                        <button name="action" value="verify" class="btn btn-primary">Verify and change email</button>
+                        <button name="action" value="cancel" formnovalidate class="btn btn-neutral">Cancel</button>
+                    </form>
+                    <form method="post" action="/profile/actions">
+                        <AntiforgeryToken/>
+                        <input type="hidden" name="email" value="@pending"/>
+                        <button name="action" value="request" class="btn btn-link text-body px-0">Resend both codes</button>
+                    </form>
+                }
+                else
+                {
+                    <p>We’ll send a code to @person.Email and another to the new address. Both are valid for @Settings.Value.LifetimeMinutes minutes.</p>
+                    <form method="post" action="/profile/actions">
+                        <AntiforgeryToken/>
+                        <input type="hidden" name="action" value="request"/>
+                        <label class="d-block mb-3">New email address<input class="form-control mt-2" name="email" type="email" maxlength="256" required/></label>
+                        <button class="btn btn-primary">Send verification codes</button>
+                    </form>
+                }
+            </section>
+        </div>
+        <div class="col-lg-6">
+        <section class="panel">
+            <h2>Change password</h2>
+            <p>Use at least @Users.Options.Password.RequiredLength characters. Changing your password cancels any pending email change.</p>
+            <form method="post" action="/profile/actions">
+                <AntiforgeryToken/>
+                <input type="hidden" name="action" value="password"/>
+                <input type="hidden" name="username" autocomplete="username" value="@person.Email"/>
+                <label class="d-block mb-3">Current password<input class="form-control mt-2" type="password" name="current" autocomplete="current-password" required/></label>
+                <label class="d-block mb-3">New password<input class="form-control mt-2" type="password" name="password" minlength="@Users.Options.Password.RequiredLength" autocomplete="new-password" required/></label>
+                <label class="d-block mb-3">Confirm new password<input class="form-control mt-2" type="password" name="confirm" autocomplete="new-password" required/></label>
+                <button class="btn btn-primary">Update password</button>
+            </form>
+        </section>
+        </div>
+    </div>
+}
+@code {
+    [CascadingParameter] HttpContext Context { get; set; } = default!;
+    Member? member;
+    string? role, message, error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Context.Response.Headers.CacheControl = "no-store";
+        member = await Users.GetUserAsync(Context.User);
+        if (member == null) return;
+        role = string.Join(", ",await Users.GetRolesAsync(member));
+        var temp = Temp.GetTempData(Context);
+        message = temp["ProfileSuccess"] as string;
+        error = temp["ProfileError"] as string;
+        temp.Save();
+    }
+}
+
+
+
