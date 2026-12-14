@@ -1,6 +1,6 @@
 @page "/"
 @inherits TrackerPage
-@inject ExpenseService Service
+@inject TransactionService Service
 @inject CategoryService Categories
 
 @inject LedgerFormat Money
@@ -14,14 +14,14 @@
     </div>
     <div class="d-flex flex-wrap gap-2">
         @if (Can(Access.Categories)) { <a class="btn btn-neutral" href="/categories/new">New category</a> }
-        @if (Can(Access.Expenses)) { <a class="btn btn-primary" href="/transactions/new">+ Log transaction</a> }
+        @if (Can(Access.Transactions)) { <a class="btn btn-primary" href="/transactions/new">+ Log transaction</a> }
     </div>
 </header>
 <Notice Error="@Error"/>
 @if (Error == null && _months.Count == 6)
 {
     var current = _months[^1];
-    var income = _all.Where(e => e.Kind == TransactionKind.Income && e.ExpenseDate.Month == _today.Month && e.ExpenseDate.Year == _today.Year).Sum(e => e.Amount);
+    var income = _all.Where(e => e.Kind == TransactionKind.Income && e.Date.Month == _today.Month && e.Date.Year == _today.Year).Sum(e => e.Amount);
     var peak = _months.Max(m => m.Total);
     @foreach (var alert in alerts)
     {
@@ -103,7 +103,7 @@
         <section class="col-lg-4">
             <small>02 / All time</small>
             <h2 class="mt-2">Transaction status</h2>
-            @foreach (var status in Enum.GetValues<ExpenseStatus>())
+            @foreach (var status in Enum.GetValues<TransactionStatus>())
             {
                 <div class="ledger-row d-flex justify-content-between align-items-center">
                     <StatusBadge Status="status"/>
@@ -118,7 +118,7 @@
             @foreach (var item in _recent)
             {
                 <div class="ledger-row d-flex justify-content-between gap-3">
-                    <div><a href="/transactions/@item.Id">@item.Title</a><small class="d-block mt-1">@item.ExpenseDate.ToString("yyyy-MM-dd")</small></div>
+                    <div><a href="/transactions/@item.Id">@item.Title</a><small class="d-block mt-1">@item.Date.ToString("yyyy-MM-dd")</small></div>
                     <span>@(item.Kind == TransactionKind.Income ? "+" : "−")@Money.Amount(item.Amount)</span>
                 </div>
             }
@@ -129,7 +129,7 @@
 }
 @code {
     private readonly DateTime _today = DateTime.Today;
-    private List<ExpenseItem> _all = [], _recent = [];
+    private List<Transaction> _all = [], _recent = [];
     private List<BudgetLine> alerts = [];
     private List<RecurringEntry> reminders = [];
     private List<CategoryRow> _rows = [];
@@ -140,10 +140,10 @@
         var today = DateOnly.FromDateTime(_today);
         alerts = (await Plans.BudgetsAsync(today)).Where(b => b.Alert).ToList();
         reminders = (await Plans.SchedulesAsync()).Where(r => r.NeedsAttention(today)).ToList();
-        _recent = (await Service.GetExpensesAsync(page: 0, size: 5)).Take(5).ToList();
+        _recent = (await Service.GetTransactionsAsync(page: 0, size: 5)).Take(5).ToList();
         _rows = (await Categories.ListAsync()).Where(r => r.Total > 0).OrderByDescending(r => r.Total).ToList();
         foreach (var month in Enumerable.Range(-5, 6).Select(i => _today.AddMonths(i)))
-            _months.Add((month, _all.Where(e => e.Kind == TransactionKind.Expense && e.Status != ExpenseStatus.Rejected && e.ExpenseDate.Month == month.Month && e.ExpenseDate.Year == month.Year).Sum(e => e.Amount)));
+            _months.Add((month, _all.Where(e => e.Kind == TransactionKind.Expense && e.Status != TransactionStatus.Rejected && e.Date.Month == month.Month && e.Date.Year == month.Year).Sum(e => e.Amount)));
     });
 }
 

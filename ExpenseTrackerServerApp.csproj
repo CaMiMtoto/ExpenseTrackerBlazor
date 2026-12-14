@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <PackageReference Include="QuestPDF" Version="2026.9.0" />
+    <EmbeddedResource Include="Resources/Fonts/*.ttf" LogicalName="ExpenseTracker.%(Filename).ttf" />
+    <None Update="Resources/Fonts/*-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="wwwroot/expense-logo.png" LogicalName="ExpenseTracker.Wallet.png" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
@@ -27,6 +31,8 @@
     <Exec Command="npm run css" />
   </Target>
 </Project>
+
+
 
 
 

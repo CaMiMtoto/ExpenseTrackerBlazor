@@ -1,5 +1,5 @@
-<span class="badge state @(Status == ExpenseStatus.Rejected ? "text-danger" : "")">@Status</span>
+<span class="badge state @(Status == TransactionStatus.Rejected ? "text-danger" : "")">@Status</span>
 
 @code {
-    [Parameter] public ExpenseStatus Status { get; set; }
+    [Parameter] public TransactionStatus Status { get; set; }
 }

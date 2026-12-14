@@ -2,7 +2,7 @@
 @rendermode InteractiveServer
 @inherits TrackerPage
 @inject PlanningService Plans
-@inject ExpenseService Transactions
+@inject TransactionService Transactions
 @inject LedgerFormat Money
 @inject Access Permissions
 @inject IConfiguration Config
@@ -14,7 +14,7 @@
 </header>
 <Notice Error="@Error" Message="@Message"/>
 <p>Record each payment or deposit when confirmed. Recording uses the scheduled date. Skipping advances the schedule without adding a transaction.</p>
-@if (Can(Access.Expenses))
+@if (Can(Access.Transactions))
 {
     <section class="panel">
         <h2>@(edit.Id == 0 ? "New schedule" : "Edit schedule")</h2>
@@ -66,7 +66,7 @@
                 <div class="mt-2">@(r.IntervalMonths == 1 ? "Monthly" : $"Every {r.IntervalMonths} months") · @r.NextDue.ToString("yyyy-MM-dd")</div>
             </div>
             <div class="col-lg-auto">@Money.Amount(r.Amount)</div>
-            @if (Can(Access.Expenses))
+            @if (Can(Access.Transactions))
             {
                 <div class="col-lg-auto">
                     @if (r.Active)
@@ -87,9 +87,9 @@
     bool notify;
     DateOnly today => DateOnly.FromDateTime(DateTime.Today);
     List<RecurringEntry> rows = [];
-    List<ExpenseCategory> categories = [];
+    List<Category> categories = [];
     RecurringEntry edit = new();
-    IEnumerable<string> methods => (Config.GetSection("Expenses:PaymentMethods").Get<string[]>() ?? [])
+    IEnumerable<string> methods => (Config.GetSection("Transactions:PaymentMethods").Get<string[]>() ?? [])
         .Append(edit.PaymentMethod).OfType<string>().Where(x => !string.IsNullOrWhiteSpace(x)).Distinct();
     protected override Task OnInitializedAsync() => Run(async () => {
         userId = await Permissions.RequireAsync();

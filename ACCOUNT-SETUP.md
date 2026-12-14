@@ -2,10 +2,10 @@
 
 ## Transactions and planning
 
-All members share one ledger. The existing Manage expenses permission covers transaction changes, uploads, budgets, savings and schedules. Viewers can read these records and download attachments.
+All members share one ledger. The Manage transactions permission covers transaction changes, uploads, budgets, savings and schedules. Viewers can read these records and download attachments.
 
 - Use Transactions for income and expenses. Existing /expenses links still work. Income is recorded immediately. Draft, submitted and approved expenses count toward spending. Rejected expenses are excluded.
-- Configure Expenses:PaymentMethods and Expenses:ReceiptLimitMB in appsettings. One PDF, JPEG or PNG is stored per entry. Uploading a replacement overwrites it. The default limit is 5 MB.
+- Configure Transactions:PaymentMethods and Attachments:ReceiptLimitMB in appsettings. One PDF, JPEG or PNG is stored per entry. Uploading a replacement overwrites it. The default limit is 5 MB.
 - Monthly and category budgets are independent. Set an alert threshold per budget. These limits warn without blocking entries.
 - Savings contributions change goal progress only. Edit the saved balance to correct it or reflect a withdrawal.
 - Record creates one transaction on the due date. Skip advances the schedule without posting. A schedule starting January 31 returns to March 31 after February.
@@ -31,7 +31,7 @@ dotnet ef migrations has-pending-model-changes
 
 Commit migrations and the snapshot together. For production, apply reviewed SQL during deployment. Automatic startup migrations are off by default. Set `Database__ApplyMigrations=true` to opt in for local development.
 
-Use `Expenses:PaymentMethods` for new dropdown choices. Historical values remain selectable on the records that use them. `Expenses:InitialCategories` is applied only when both categories and roles are empty. Manage existing categories through the app. Configure password rules and lockout in `Identity`, recovery lifetime in `Identity:Tokens:TokenLifespan`, and request limits in `SignInLimit`. Environment variables override JSON with double underscores between sections.
+Use `Transactions:PaymentMethods` for new dropdown choices. Historical values remain selectable on the records that use them. `Categories:InitialCategories` is applied only when both categories and roles are empty. Manage existing categories through the app. Configure password rules and lockout in `Identity`, recovery lifetime in `Identity:Tokens:TokenLifespan`, and request limits in `SignInLimit`. Environment variables override JSON with double underscores between sections.
 
 ## Local account configuration
 

@@ -44,12 +44,12 @@ else
     [SupplyParameterFromQuery] public bool Saved { get; set; }
     string search = "", state = "";
     List<CategoryRow> rows = [];
-    static string Label(ExpenseCategory c) => c.IsActive ? "Active" : "Inactive";
+    static string Label(Category c) => c.IsActive ? "Active" : "Inactive";
     IEnumerable<CategoryRow> Rows => rows.Where(r => r.Category.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)
         && (state == "" || Label(r.Category) == state));
     protected override Task OnInitializedAsync() => Run(Load);
     async Task Load() => rows = await Service.ListAsync();
-    Task Change(ExpenseCategory c, bool delete) => Run(async () => {
+    Task Change(Category c, bool delete) => Run(async () => {
         if (delete) await Service.DeleteAsync(c.Id);
         else await Service.SaveAsync(c,true);
         await Load();

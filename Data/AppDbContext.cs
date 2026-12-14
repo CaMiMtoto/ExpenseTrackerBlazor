@@ -32,8 +32,8 @@ public class Member : IdentityUser
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<Member>(options)
 {
-    public DbSet<ExpenseItem> Expenses => Set<ExpenseItem>();
-    public DbSet<ExpenseCategory> Categories => Set<ExpenseCategory>();
+    public DbSet<Transaction> Transactions => Set<Transaction>();
+    public DbSet<Category> Categories => Set<Category>();
 
     public DbSet<Receipt> Receipts => Set<Receipt>();
     public DbSet<MonthlyBudget> Budgets => Set<MonthlyBudget>();
@@ -43,8 +43,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
-        model.Entity<ExpenseItem>().HasOne(e => e.Attachment).WithOne()
-            .HasForeignKey<Receipt>(r => r.ExpenseItemId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<Transaction>().HasOne(e => e.Attachment).WithOne()
+            .HasForeignKey<Receipt>(r => r.TransactionId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<MonthlyBudget>().HasIndex(b => new { b.Month, b.CategoryId }).IsUnique().HasFilter(null);
         model.Entity<MonthlyBudget>().HasOne(b => b.Category).WithMany().OnDelete(DeleteBehavior.Restrict);
         model.Entity<RecurringEntry>().HasOne(r => r.Category).WithMany().OnDelete(DeleteBehavior.Restrict);
@@ -66,9 +66,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
         if (!await Roles.AnyAsync() && !await Categories.AnyAsync())
         {
-            var names = config.GetSection("Expenses:InitialCategories").Get<string[]>() ?? [];
+            var names = config.GetSection("Categories:InitialCategories").Get<string[]>() ?? [];
             Categories.AddRange(names.Select(n => n.Trim()).Where(n => n.Length > 0)
-                .Distinct(StringComparer.OrdinalIgnoreCase).Select(n => new ExpenseCategory { Name = n }));
+                .Distinct(StringComparer.OrdinalIgnoreCase).Select(n => new Category { Name = n }));
             await SaveChangesAsync();
         }
         var roles = services.GetRequiredService<RoleManager<IdentityRole>>();

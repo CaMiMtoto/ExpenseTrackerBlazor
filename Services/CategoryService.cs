@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ExpenseTrackerServerApp.Services;
 
-public record CategoryRow(ExpenseCategory Category, int Count, decimal Total);
+public record CategoryRow(Category Category, int Count, decimal Total);
 
 public class CategoryService(IDbContextFactory<AppDbContext> factory, Access access)
 {
@@ -14,16 +14,16 @@ public class CategoryService(IDbContextFactory<AppDbContext> factory, Access acc
         await using var db = await factory.CreateDbContextAsync();
         return await db.Categories.AsNoTracking().Where(c => id == null || c.Id == id)
             .OrderBy(c => c.Name).Select(c => new CategoryRow(c,
-                db.Expenses.Count(e => e.ExpenseCategoryId == c.Id && e.Kind == TransactionKind.Expense && e.Status != ExpenseStatus.Rejected),
-                db.Expenses.Where(e => e.ExpenseCategoryId == c.Id && e.Kind == TransactionKind.Expense && e.Status != ExpenseStatus.Rejected).Sum(e => e.Amount))).ToListAsync();
+                db.Transactions.Count(e => e.CategoryId == c.Id && e.Kind == TransactionKind.Expense && e.Status != TransactionStatus.Rejected),
+                db.Transactions.Where(e => e.CategoryId == c.Id && e.Kind == TransactionKind.Expense && e.Status != TransactionStatus.Rejected).Sum(e => e.Amount))).ToListAsync();
     }
 
-    public async Task SaveAsync(ExpenseCategory input, bool toggle = false)
+    public async Task SaveAsync(Category input, bool toggle = false)
     {
         await access.RequireAsync(Access.Categories);
         await using var db = await factory.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-        var row = input.Id == 0 ? db.Categories.Add(new ExpenseCategory()).Entity :
+        var row = input.Id == 0 ? db.Categories.Add(new Category()).Entity :
             await db.Categories.FindAsync(input.Id) ?? throw new ArgumentException("Category no longer exists.");
         if (toggle) row.IsActive = !row.IsActive;
         else
@@ -44,7 +44,7 @@ public class CategoryService(IDbContextFactory<AppDbContext> factory, Access acc
         await access.RequireAsync(Access.Categories);
         await using var db = await factory.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-        if (await db.Expenses.AnyAsync(e => e.ExpenseCategoryId == id))
+        if (await db.Transactions.AnyAsync(e => e.CategoryId == id))
             throw new ArgumentException("This category has transactions. Deactivate it instead.");
         if (await db.Budgets.AnyAsync(b => b.CategoryId == id) || await db.RecurringEntries.AnyAsync(r => r.CategoryId == id))
             throw new ArgumentException("This category is used in a budget or schedule. Deactivate it instead.");

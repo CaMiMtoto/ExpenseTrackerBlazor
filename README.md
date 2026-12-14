@@ -69,6 +69,13 @@ dotnet run --launch-profile https
 
 Open [Expense Tracker](https://localhost:7208/login) and sign in. After the first successful sign-in, remove both `Bootstrap` entries from User Secrets and any copies in development settings. Keep real credentials out of source control.
 
+## Export transactions
+
+- **PDF** — Open a transaction and choose **View PDF** to preview and print the formatted A4 record, or **Download PDF** to save it. The PDF includes the attachment name. Download the original file separately from the transaction.
+- **Excel** — On **Transactions**, set the filters, select **Apply**, then **Export Excel**. The workbook includes every matching page. Select **Reset** first to export the full ledger. Excel filters change the visible rows while the summary covers the full export.
+
+Exports include notes and review details. Keep downloaded files private.
+
 ## How the ledger works
 
 - **Cash flow** is monthly income minus non-rejected expenses. Income is recorded immediately. Expenses start as drafts and can be submitted for approval or rejection.
@@ -128,11 +135,12 @@ Commit migrations and the model snapshot together. Before deployment, back up th
 
 | Setting | Purpose | Default |
 | --- | --- | --- |
-| `Expenses:CurrencySymbol` | Prefix for displayed amounts | Empty |
-| `Expenses:ReceiptLimitMB` | Size limit for one attachment per transaction | 5 MB |
-| `Expenses:PaymentMethods` | Choices for new transactions | Cash, MoMo, Bank, Card |
+| `Transactions:CurrencySymbol` | Prefix for displayed amounts | Empty |
+| `Attachments:ReceiptLimitMB` | Size limit for one attachment per transaction | 5 MB |
+| `Transactions:PaymentMethods` | Choices for new transactions | Cash, MoMo, Bank, Card |
 | `Reminders:PollSeconds` | Time between reminder checks | 300 seconds |
 | `Database:ApplyMigrations` | Apply pending migrations on startup | `false` |
 | `Identity:Tokens:TokenLifespan` | Invitation and password reset link lifetime | 30 minutes |
 
 Environment variables use double underscores between sections, for example `Mail__BaseUrl`. See [Account setup](ACCOUNT-SETUP.md) for production SMTP, role management, and recovery checks.
+

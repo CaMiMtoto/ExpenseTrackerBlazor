@@ -1,8 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace ExpenseTrackerServerApp.Models
 {
-    public class ExpenseCategory
+    public class Category
     {
         public int Id { get; set; }
 

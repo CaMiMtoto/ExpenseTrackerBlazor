@@ -2,7 +2,7 @@
 @page "/transactions"
 @rendermode InteractiveServer
 @inherits TrackerPage
-@inject ExpenseService Service
+@inject TransactionService Service
 @inject CategoryService Categories
 @inject PlanningService Plans
 @inject LedgerFormat Money
@@ -12,10 +12,17 @@
     <h1 class="mb-0">
         Transactions
     </h1>
-    @if (Can(Access.Expenses))
-    {
-        <a class="btn btn-primary" href="/transactions/new">+ Log transaction</a>
-    }
+    <div class="d-flex flex-wrap gap-2">
+        @if (!Busy && _items.Count > 0)
+        {
+            <a class="btn btn-neutral" href="@ExcelUrl" data-enhance-nav="false" download
+               title="Export all matching transactions across every page">Export Excel</a>
+        }
+        @if (Can(Access.Transactions))
+        {
+            <a class="btn btn-primary" href="/transactions/new">+ Log transaction</a>
+        }
+    </div>
 </header>
 <Notice Error="@Error" Message="@(Message ?? (Saved ? "Transaction saved." : null))"/>
 @foreach (var alert in _alerts)
@@ -42,7 +49,7 @@
             </select></label>
         <label>Status<select class="form-select" @bind="_status">
                 <option value="">All statuses</option>
-                @foreach (var s in Enum.GetValues<ExpenseStatus>())
+                @foreach (var s in Enum.GetValues<TransactionStatus>())
                 {
                     <option>@s</option>
                 }
@@ -62,27 +69,29 @@
     }
     else
     {
-        <ExpenseTable Items="_items.Take(10)">
+        <TransactionTable Items="_items.Take(10)">
             <Actions Context="e">
-                @if (Can(Access.Expenses))
+                <a class="btn btn-sm text-body" href="/exports/transactions/@(e.Id).pdf" target="_blank"
+                   rel="noopener" aria-label="View PDF for @e.Title" title="View printable PDF">PDF</a>
+                @if (Can(Access.Transactions))
                 {
                     <a href="/transactions/@e.Id/edit">Edit</a>
                 }
-                @if (Can(Access.Expenses) && e.Status == ExpenseStatus.Draft)
+                @if (Can(Access.Transactions) && e.Status == TransactionStatus.Draft)
                 {
-                    <button class="btn btn-sm text-body" @onclick="() => Change(e.Id,ExpenseStatus.Submitted)">Submit
+                    <button class="btn btn-sm text-body" @onclick="() => Change(e.Id,TransactionStatus.Submitted)">Submit
                     </button>
                 }
-                @if (Can(Access.Review) && e.Status == ExpenseStatus.Submitted)
+                @if (Can(Access.Review) && e.Status == TransactionStatus.Submitted)
                 {
                     <a class="btn btn-sm text-body" href="/transactions/@e.Id">Review</a>
                 }
-                @if (Can(Access.Expenses))
+                @if (Can(Access.Transactions))
                 {
                     <ConfirmDelete Name="@e.Title" Confirmed="() => Change(e.Id,null)"/>
                 }
             </Actions>
-        </ExpenseTable>
+        </TransactionTable>
         <Pager Page="_page" More="@(_items.Count > 10)" Changed="Go"/>
     }
 </section>
@@ -93,15 +102,24 @@
     [SupplyParameterFromQuery] public bool Saved { get; set; }
     List<BudgetLine> _alerts = [];
     List<CategoryRow> _categories = [];
-    List<ExpenseItem> _items = [];
+    List<Transaction> _items = [];
     int _page;
     int? _category;
     string? _search;
     DateOnly? _from, _to;
-    ExpenseStatus? _status;
+    TransactionStatus? _status;
     TransactionKind? _kind;
 
-    record Filter(ExpenseStatus? Status, int? Category, string? Search, DateOnly? From, DateOnly? To, TransactionKind? Kind);
+    record Filter(TransactionStatus? Status, int? Category, string? Search, DateOnly? From, DateOnly? To, TransactionKind? Kind);
+
+    string ExcelUrl => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+        "/exports/transactions.xlsx", new Dictionary<string, string?>
+        {
+            ["status"] = _filter.Status?.ToString(), ["categoryId"] = _filter.Category?.ToString(),
+            ["search"] = _filter.Search, ["kind"] = _filter.Kind?.ToString(),
+            ["from"] = _filter.From?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["to"] = _filter.To?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+        });
 
     Filter _filter = new(null, null, null, null, null, null);
 
@@ -115,7 +133,7 @@
 
     async Task Load(int index)
     {
-        _items = await Service.GetExpensesAsync(_filter.Status, _filter.Category, _filter.Search, _filter.From, _filter.To, index, kind: _filter.Kind);
+        _items = await Service.GetTransactionsAsync(_filter.Status, _filter.Category, _filter.Search, _filter.From, _filter.To, index, kind: _filter.Kind);
         _page = index;
         if (_items.Count == 0 && index > 0) await Load(index - 1);
     }
@@ -139,7 +157,7 @@
         return Apply();
     }
 
-    Task Change(int id, ExpenseStatus? next) => Run(async () =>
+    Task Change(int id, TransactionStatus? next) => Run(async () =>
     {
         _alerts.Clear();
         if (next.HasValue) await Service.UpdateStatusAsync(id, next.Value);
@@ -148,6 +166,7 @@
     }, next.HasValue ? "Expense submitted." : "Transaction deleted.");
 
 }
+
 
 
 

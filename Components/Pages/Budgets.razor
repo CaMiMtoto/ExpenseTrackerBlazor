@@ -2,7 +2,7 @@
 @rendermode InteractiveServer
 @inherits TrackerPage
 @inject PlanningService Plans
-@inject ExpenseService Transactions
+@inject TransactionService Transactions
 @inject LedgerFormat Money
 
 <PageTitle>Budgets · Expense Tracker</PageTitle>
@@ -16,7 +16,7 @@
 </header>
 <Notice Error="@Error" Message="@Message"/>
 <p>Draft, submitted and approved expenses count toward limits. Category limits are tracked separately from the overall budget.</p>
-@if (Can(Access.Expenses))
+@if (Can(Access.Transactions))
 {
     <section class="panel">
         <h2>@(edit.Id == 0 ? "Set a limit" : "Edit limit")</h2>
@@ -54,7 +54,7 @@
                     Tone="@(remaining <= 0 ? "bg-primary" : line.Alert ? "bg-warning" : "bg-success")"/>
                 <span>@Money.Amount(Math.Abs(remaining)) @(remaining < 0 ? "over" : "remaining") · Alert at @b.AlertPercent%</span>
             </div>
-            @if (Can(Access.Expenses))
+            @if (Can(Access.Transactions))
             {
                 <div class="col-lg-auto">
                     <button class="btn btn-neutral" @onclick="() => Edit(b)">Edit</button>
@@ -69,7 +69,7 @@
     DateOnly month = new(DateTime.Today.Year, DateTime.Today.Month,1);
     MonthlyBudget edit = new();
     List<BudgetLine> lines = [];
-    List<ExpenseCategory> categories = [];
+    List<Category> categories = [];
     protected override Task OnInitializedAsync() => Run(async () => {
         categories = await Transactions.GetCategoriesAsync();
         await Load(month);

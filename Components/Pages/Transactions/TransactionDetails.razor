@@ -2,7 +2,7 @@
 @page "/transactions/{Id:int}"
 @rendermode InteractiveServer
 @inherits TrackerPage
-@inject ExpenseService Service
+@inject TransactionService Service
 @inject LedgerFormat Money
 
 <PageTitle>Transaction details</PageTitle>
@@ -11,7 +11,14 @@
 @if (Busy) { <p>Loading…</p> }
 else if (item is { } e)
 {
-    <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h1 class="mb-0">@e.Title</h1>@if (Can(Access.Expenses)) { <a class="btn btn-primary" href="/transactions/@Id/edit">Edit transaction</a> }</header>
+    <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2">
+        <h1 class="mb-0 text-break">@e.Title</h1>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-neutral" href="/exports/transactions/@(Id).pdf" target="_blank" rel="noopener">View PDF</a>
+            <a class="btn btn-neutral" href="/exports/transactions/@(Id).pdf?download=true" data-enhance-nav="false" download>Download PDF</a>
+            @if (Can(Access.Transactions)) { <a class="btn btn-primary" href="/transactions/@Id/edit">Edit transaction</a> }
+        </div>
+    </header>
     <section class="panel editor">
         <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h2 class="figure-value">@Money.Amount(e.Amount)</h2><StatusBadge Status="e.Status"/></header>
         <dl>
@@ -22,7 +29,7 @@ else if (item is { } e)
                 else { <span>No file attached.</span> }
             </dd>
             <dt>Category</dt><dd>@e.Category?.Name</dd>
-            <dt>Date</dt><dd>@e.ExpenseDate.ToString("yyyy-MM-dd")</dd>
+            <dt>Date</dt><dd>@e.Date.ToString("yyyy-MM-dd")</dd>
             <dt>Payment method</dt><dd>@(e.PaymentMethod ?? "—")</dd>
             <dt>Notes</dt><dd>@(e.Notes ?? "—")</dd>
             <dt>Created (UTC)</dt><dd>@e.CreatedAt.ToString("yyyy-MM-dd HH:mm")</dd>
@@ -32,22 +39,22 @@ else if (item is { } e)
                 <dt>Review note</dt><dd>@(e.ReviewNote ?? "—")</dd>
             }
         </dl>
-        @if (Can(Access.Review) && e.Status == ExpenseStatus.Submitted)
+        @if (Can(Access.Review) && e.Status == TransactionStatus.Submitted)
         {
             <label for="note">Review note (optional)</label>
             <textarea id="note" class="form-control mb-3" @bind="note"></textarea>
-            <button class="btn btn-primary" @onclick="() => Change(ExpenseStatus.Approved)">Approve</button>
-            <button class="btn btn-neutral text-danger" @onclick="() => Change(ExpenseStatus.Rejected)">Reject</button>
+            <button class="btn btn-primary" @onclick="() => Change(TransactionStatus.Approved)">Approve</button>
+            <button class="btn btn-neutral text-danger" @onclick="() => Change(TransactionStatus.Rejected)">Reject</button>
         }
-        else if (Can(Access.Expenses) && e.Status == ExpenseStatus.Draft)
+        else if (Can(Access.Transactions) && e.Status == TransactionStatus.Draft)
         {
-            <button class="btn btn-primary" @onclick="() => Change(ExpenseStatus.Submitted)">Submit</button>
+            <button class="btn btn-primary" @onclick="() => Change(TransactionStatus.Submitted)">Submit</button>
         }
     </section>
 }
 @code {
     [Parameter] public int Id { get; set; }
-    ExpenseItem? item;
+    Transaction? item;
     string? note;
     protected override Task OnParametersSetAsync() => Run(Load);
     async Task Load()
@@ -56,10 +63,11 @@ else if (item is { } e)
         note = null;
         item = await Service.GetByIdAsync(Id) ?? throw new ArgumentException("Transaction not found.");
     }
-    Task Change(ExpenseStatus next) => Run(async () => {
+    Task Change(TransactionStatus next) => Run(async () => {
         await Service.UpdateStatusAsync(Id,next,note);
         await Load();
     }, "Status updated.");
 }
+
 
 

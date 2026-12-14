@@ -1,6 +1,6 @@
 namespace ExpenseTrackerServerApp.Models
 {
-    public enum ExpenseStatus
+    public enum TransactionStatus
     {
         Draft = 0,
         Submitted = 1,

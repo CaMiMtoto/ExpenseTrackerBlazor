@@ -1,7 +1,7 @@
+using ExpenseTrackerServerApp.Services.Exports;
 using Microsoft.AspNetCore.Identity;
 
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 using ExpenseTrackerServerApp.Components;
 using ExpenseTrackerServerApp.Data;
 using ExpenseTrackerServerApp.Services;
@@ -20,7 +20,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
 
 builder.Services.AddSingleton<LedgerFormat>();
-builder.Services.AddScoped<ExpenseService>();
+builder.Services.AddScoped<TransactionService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<PlanningService>();
 builder.Services.AddHostedService<ReminderWorker>();
@@ -46,7 +46,7 @@ builder.Services.AddScoped<Recovery>();
 builder.Services.AddScoped<AccountMail>();
 builder.Services.AddOptions<EmailChangeOptions>()
     .BindConfiguration("EmailChange")
-    .Validate(o => o.LifetimeMinutes > 0 && o.MaximumAttempts > 0 && o.ResendSeconds > 0)
+    .Validate(o => o is { LifetimeMinutes: > 0, MaximumAttempts: > 0, ResendSeconds: > 0 })
     .ValidateOnStart();
 builder.Services.AddRazorPages(o => {
     foreach (var route in new[] {"forgot","reset","denied"})
@@ -84,12 +84,13 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 app.MapRazorPages();
+app.MapTransactionExports();
 
 app.MapGet("/receipts/{id:int}", async (int id, AppDbContext db, HttpContext http) =>
 {
     http.Response.Headers.CacheControl = "no-store";
     http.Response.Headers["X-Content-Type-Options"] = "nosniff";
-    var receipt = await db.Receipts.AsNoTracking().SingleOrDefaultAsync(r => r.ExpenseItemId == id);
+    var receipt = await db.Receipts.AsNoTracking().SingleOrDefaultAsync(r => r.TransactionId == id);
     return receipt == null ? Results.NotFound() : Results.File(receipt.Content,receipt.ContentType,receipt.FileName);
 }).RequireAuthorization();
 
@@ -98,6 +99,7 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
 
 
 

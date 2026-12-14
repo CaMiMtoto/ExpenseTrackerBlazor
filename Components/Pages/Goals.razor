@@ -11,7 +11,7 @@
 </header>
 <Notice Error="@Error" Message="@Message"/>
 <p>Track money set aside for each goal. Contributions update progress without changing income or expenses.</p>
-@if (Can(Access.Expenses))
+@if (Can(Access.Transactions))
 {
     <section class="panel">
         <h2>@(edit.Id == 0 ? "New goal" : "Edit goal")</h2>
@@ -44,7 +44,7 @@
                 @if (goal.Saved >= goal.Target) { <span class="badge">Goal reached</span> }
                 else { <span>@Money.Amount(goal.Target - goal.Saved) left to save</span> }
             </div>
-            @if (Can(Access.Expenses))
+            @if (Can(Access.Transactions))
             {
                 <div class="col-lg-auto">
                     <button class="btn btn-neutral" @onclick="() => Begin(goal.Id)">Add savings</button>

@@ -8,8 +8,8 @@ namespace ExpenseTrackerServerApp.Services;
 
 public class Access(AuthenticationStateProvider state, IServiceScopeFactory scopes)
 {
-    public const string Expenses = "Manage expenses", Categories = "Manage categories", Review = "Review expenses";
-    public static readonly string[] Permissions = [Expenses, Categories, Review];
+    public const string Transactions = "Manage transactions", Categories = "Manage categories", Review = "Review transactions";
+    public static readonly string[] Permissions = [Transactions, Categories, Review];
 
     public static bool Can(ClaimsPrincipal user, string permission) =>
         user.IsInRole(SystemRoles.Admin) || user.HasClaim("permission",permission);

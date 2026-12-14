@@ -8,7 +8,7 @@
 
 
 @inject IConfiguration Config
-@inject ExpenseService ExpenseService
+@inject TransactionService TransactionService
 @inject NavigationManager Nav
 
 @inject LedgerFormat Money
@@ -17,7 +17,7 @@
 
 <a href="/transactions">Transactions</a> / Form<header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 mt-2"><h1 class="mb-0">@(Id.HasValue ? "Edit transaction" : "New transaction")</h1></header><Notice Error="@Error"/>
 
-@if (!Can(Access.Expenses)) { <p>Transaction management permission required.</p> }
+@if (!Can(Access.Transactions)) { <p>Transaction management permission required.</p> }
 else if (Model is null)
 {
     @if (Busy) { <p>Loading…</p> }
@@ -31,7 +31,7 @@ else
         <div class="row g-3">
             <div class="col-md-3">
                 <label for="Kind" class="form-label">Type</label>
-                <InputSelect id="Kind" class="form-select" @bind-Value="Model.Kind" disabled="@(Model.Status is not (ExpenseStatus.Draft or ExpenseStatus.Recorded))">
+                <InputSelect id="Kind" class="form-select" @bind-Value="Model.Kind" disabled="@(Model.Status is not (TransactionStatus.Draft or TransactionStatus.Recorded))">
                     <option value="Expense">Expense</option>
                     <option value="Income">Income</option>
                 </InputSelect>
@@ -47,18 +47,18 @@ else
             </div>
 
             <div class="col-md-4">
-                <label for="ExpenseDate" class="form-label">Date</label><InputDate id="ExpenseDate" class="form-control" @bind-Value="Model.ExpenseDate" />
+                <label for="Date" class="form-label">Date</label><InputDate id="Date" class="form-control" @bind-Value="Model.Date" />
             </div>
 
             <div class="col-md-4">
-                <label for="ExpenseCategoryId" class="form-label">Category</label><InputSelect id="ExpenseCategoryId" class="form-select" @bind-Value="Model.ExpenseCategoryId">
+                <label for="CategoryId" class="form-label">Category</label><InputSelect id="CategoryId" class="form-select" @bind-Value="Model.CategoryId">
                     <option value="0">-- Select Category --</option>
                     @foreach (var cat in Categories)
                     {
                         <option value="@cat.Id">@cat.Name</option>
                     }
                 </InputSelect>
-                <ValidationMessage For="() => Model.ExpenseCategoryId" class="text-danger" />
+                <ValidationMessage For="() => Model.CategoryId" class="text-danger" />
             </div>
 
             <div class="col-md-4">
@@ -103,12 +103,12 @@ else
 @code {
     [Parameter] public int? Id { get; set; }
 
-    private ExpenseItem? Model;
+    private Transaction? Model;
     private Receipt? upload;
     private bool remove, reading;
     private int fileKey;
     private string? fileError;
-    int LimitMb => Math.Clamp(Config.GetValue("Expenses:ReceiptLimitMB",5),1,20);
+    int LimitMb => Math.Clamp(Config.GetValue("Attachments:ReceiptLimitMB",5),1,20);
 
     void ClearFile()
     {
@@ -149,26 +149,26 @@ else
         finally { reading = false; }
     }
     private IEnumerable<string> PaymentMethods =>
-        (Config.GetSection("Expenses:PaymentMethods").Get<string[]>() ?? [])
+        (Config.GetSection("Transactions:PaymentMethods").Get<string[]>() ?? [])
         .Append(Model?.PaymentMethod).OfType<string>().Where(m => !string.IsNullOrWhiteSpace(m)).Distinct();
-    private List<ExpenseCategory> Categories = [];
+    private List<Category> Categories = [];
 
     protected override Task OnParametersSetAsync() => Run(async () => {
         ClearFile();
         Model = null;
-        Categories = await ExpenseService.GetCategoriesAsync();
-        Model = Id.HasValue ? await ExpenseService.GetByIdAsync(Id.Value)
-            ?? throw new ArgumentException("Transaction not found.") : new ExpenseItem();
+        Categories = await TransactionService.GetCategoriesAsync();
+        Model = Id.HasValue ? await TransactionService.GetByIdAsync(Id.Value)
+            ?? throw new ArgumentException("Transaction not found.") : new Transaction();
         if (Model.Category is { IsActive: false } previous)
             Categories.Add(previous);
     });
 
     private Task HandleValidSubmit() => Run(async () => {
         if (reading || fileError != null) return;
-        await ExpenseService.SaveAsync(Model!,upload,remove);
+        await TransactionService.SaveAsync(Model!,upload,remove);
         var saved = Model!;
-        var budget = saved.Kind == TransactionKind.Expense && saved.Status != ExpenseStatus.Rejected
-            ? $"&month={saved.ExpenseDate:yyyy-MM-dd}&savedCategory={saved.ExpenseCategoryId}" : "";
+        var budget = saved.Kind == TransactionKind.Expense && saved.Status != TransactionStatus.Rejected
+            ? $"&month={saved.Date:yyyy-MM-dd}&savedCategory={saved.CategoryId}" : "";
         Nav.NavigateTo("/transactions?saved=true" + budget);
     });
 }

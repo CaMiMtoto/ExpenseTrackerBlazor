@@ -6,13 +6,13 @@
 @foreach (var e in Items)
 {
     <tr @key="e.Id"><td><a href="/transactions/@e.Id">@e.Title</a><small class="d-block mt-1">@e.Kind · @(e.PaymentMethod ?? "—")</small></td><td>@e.Category?.Name</td>
-    <td>@e.ExpenseDate.ToString("yyyy-MM-dd")</td><td class="status"><StatusBadge Status="e.Status"/></td>
+    <td>@e.Date.ToString("yyyy-MM-dd")</td><td class="status"><StatusBadge Status="e.Status"/></td>
     <td class="amount text-end fw-medium">@(e.Kind == TransactionKind.Income ? "+" : "−")@Money.Amount(e.Amount)</td>
     @if (Actions != null) { <td class="actions">@Actions(e)</td> }</tr>
 }
 </tbody></table></div>
 @code {
-    [Parameter] public IEnumerable<ExpenseItem> Items { get; set; } = [];
-    [Parameter] public RenderFragment<ExpenseItem>? Actions { get; set; }
+    [Parameter] public IEnumerable<Transaction> Items { get; set; } = [];
+    [Parameter] public RenderFragment<Transaction>? Actions { get; set; }
 }
 

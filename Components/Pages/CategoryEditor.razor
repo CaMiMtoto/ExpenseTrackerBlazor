@@ -39,7 +39,7 @@ else
 else if (Busy) { <p>Loading…</p> }
 @code {
     [Parameter] public int? Id { get; set; }
-    ExpenseCategory? model;
+    Category? model;
     CategoryRow? row;
     bool Details => Id.HasValue && !new Uri(Nav.Uri).AbsolutePath.TrimEnd('/').EndsWith("/edit",StringComparison.OrdinalIgnoreCase);
     string Heading => Details ? "Category details" : Id.HasValue ? "Edit category" : "New category";
